@@ -31,6 +31,8 @@ export const PasskeyManagementPolicy = Schema.Struct({
 
 export type PasskeyManagementPolicy = typeof PasskeyManagementPolicy.Type;
 
+const androidAppOrigin = /^android:apk-key-hash:[A-Za-z0-9_-]{43}$/;
+
 export const validatePasskeyPolicy = Effect.fn("validatePasskeyPolicy")(function* (
   input: PasskeyMethodPolicy,
 ) {
@@ -54,6 +56,10 @@ export const validatePasskeyPolicy = Effect.fn("validatePasskeyPolicy")(function
     )
       return yield* PasskeyConfigurationError.make({});
     for (const origin of profile.origins) {
+      // Android Credential Manager sends this origin for passkeys from a native app:
+      // the base64url SHA-256 of the app signing certificate, without padding.
+      if (androidAppOrigin.test(origin)) continue;
+
       const valid = yield* Effect.try({
         try: () => {
           const url = new URL(origin);

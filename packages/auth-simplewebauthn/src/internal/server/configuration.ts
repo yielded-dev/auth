@@ -12,6 +12,8 @@ import { parse } from "tldts";
 
 import { SimpleWebAuthnPasskeyProtocolOptions } from "./models";
 
+const androidAppOrigin = /^android:apk-key-hash:[A-Za-z0-9_-]{43}$/;
+
 /** Validate an immutable profile selected at issue. Verification intentionally
  * accepts that persisted selection through its ceremony lifetime during deploys. */
 export const validateSimpleWebAuthnProfile = Effect.fn("validateSimpleWebAuthnProfile")(function* (
@@ -52,6 +54,10 @@ export const validateSimpleWebAuthnProfile = Effect.fn("validateSimpleWebAuthnPr
         return false;
 
       return profile.origins.every((origin) => {
+        // Android Credential Manager sends this origin for passkeys from a native app:
+        // the base64url SHA-256 of the app signing certificate, without padding.
+        if (androidAppOrigin.test(origin)) return true;
+
         const url = new URL(origin);
 
         return (
