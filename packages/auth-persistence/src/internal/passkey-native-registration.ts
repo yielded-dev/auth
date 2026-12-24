@@ -193,7 +193,7 @@ export const makePasskeyNativeRegistration = <R>(
             flow.consume(
               access,
               ceremony,
-              sql`${flow.exact(mapping.applicationSnapshot, encoded)} and ${subjectCondition(revision)} and ${count} < ${cap} and ${finalEligibility}`,
+              sql`${flow.exact(mapping.applicationSnapshot, encoded)} and ${yield* subjectCondition(revision)} and ${count} < ${cap} and ${finalEligibility}`,
             ),
             1,
           );
@@ -210,7 +210,7 @@ export const makePasskeyNativeRegistration = <R>(
 
           yield* postcondition(
             "passkey-registration-subject",
-            sql`${inserted.condition} and ${flow.absent(access)} and ${subjectCondition(revision)} and ${count} <= ${cap} and ${finalEligibility} and ${state.now} < ${ceremony.expiresAtMillis}`,
+            sql`${inserted.condition} and ${flow.absent(access)} and ${yield* subjectCondition(revision)} and ${count} <= ${cap} and ${finalEligibility} and ${state.now} < ${ceremony.expiresAtMillis}`,
           );
 
           return yield* preparePasskeyNative({ _tag: "RegistrationAccepted" }, prepare);
