@@ -239,6 +239,19 @@ export const makeRecordSchema = <S extends Schema.Codec<string, string>>(subject
     subjectId: Schema.optionalKey(checked),
     authentication: Schema.optionalKey(makeAuthenticationSchema(checked)),
     claims: Schema.optionalKey(AccessClaims),
+    /** Issued credentials carry `current`, so other writes can change `version` without
+     * invalidating them. `previous` is present only until their first use. `repeated` marks
+     * that `previous` was presented again; `streak` counts the successive rotations before
+     * this one where that happened.
+     */
+    rotation: Schema.optionalKey(
+      Schema.Struct({
+        current: Random,
+        previous: Schema.optionalKey(Random),
+        repeated: Schema.optionalKey(Schema.Literal(true)),
+        streak: Schema.optionalKey(Schema.Natural),
+      }),
+    ),
     expiresAtMillis: Schema.Natural,
   });
 };

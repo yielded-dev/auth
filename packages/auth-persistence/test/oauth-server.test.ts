@@ -1417,8 +1417,13 @@ it.effect("code-only clients receive access without a refresh token", () =>
   ),
 );
 
-const authorized = (authorize: Parameters<typeof server.Authorization.of>[0]["authorize"]) =>
-  harness().pipe(Layer.provide(Layer.succeed(server.Authorization, { authorize })));
+const authorized = (
+  authorize: Parameters<typeof server.Authorization.of>[0]["authorize"],
+  options: OAuthServer.Options = config,
+) =>
+  harness(undefined, options).pipe(
+    Layer.provide(Layer.succeed(server.Authorization, { authorize })),
+  );
 
 it.effect("Authorization sets claims at code exchange and recomputes them at each refresh", () => {
   const calls: Array<{
@@ -1533,6 +1538,191 @@ it.effect("Authorization failure returns 503 and issues nothing", () =>
     expect((yield* flow.service.handle(exchange(flow.code))).status).toBe(503);
   }).pipe(Effect.provide(authorized(() => Effect.fail(OAuthServer.Unavailable.make({}))))),
 );
+
+// https://github.com/yielded-dev/auth/issues/343: a lost refresh response must not cost the grant.
+const retryConfig: OAuthServer.Options = { ...config, refreshRetry: true };
+
+const refreshed = Effect.fnUntraced(function* (
+  service: typeof server.Service.Service,
+  token: string,
+) {
+  const response = yield* service.handle(refresh(token));
+
+  expect(response.status).toBe(200);
+
+  return yield* body(response, Tokens);
+});
+
+const refused = Effect.fnUntraced(function* (
+  service: typeof server.Service.Service,
+  token: string,
+) {
+  expect((yield* service.handle(refresh(token))).status).toBe(400);
+});
+
+it.effect("refreshRetry repeats a lost response, however late, until a new token is used", () =>
+  Effect.gen(function* () {
+    const { service, tokens } = yield* issue();
+    const lost = yield* refreshed(service, tokens.refresh_token);
+
+    yield* TestClock.adjust("3 days");
+    const repeated = yield* refreshed(service, tokens.refresh_token);
+
+    expect(repeated.refresh_token).toBe(lost.refresh_token);
+    yield* service.verify(Redacted.make(repeated.access_token));
+    yield* refreshed(service, repeated.refresh_token);
+  }).pipe(Effect.provide(harness(undefined, retryConfig))),
+);
+
+it.effect("refreshRetry revokes the grant when the previous token follows a new access token", () =>
+  Effect.gen(function* () {
+    const { service, tokens } = yield* issue();
+    const next = yield* refreshed(service, tokens.refresh_token);
+
+    yield* service.verify(Redacted.make(next.access_token));
+    yield* service.verify(Redacted.make(next.access_token));
+    yield* refused(service, tokens.refresh_token);
+    yield* refused(service, next.refresh_token);
+    expect(
+      Exit.isFailure(yield* Effect.exit(service.verify(Redacted.make(next.access_token)))),
+    ).toBe(true);
+  }).pipe(Effect.provide(harness(undefined, retryConfig))),
+);
+
+it.effect("refreshRetry revokes the grant when an older token follows a new refresh token", () =>
+  Effect.gen(function* () {
+    const { service, tokens } = yield* issue();
+    const second = yield* refreshed(service, tokens.refresh_token);
+    const third = yield* refreshed(service, second.refresh_token);
+
+    yield* refused(service, tokens.refresh_token);
+    yield* refused(service, third.refresh_token);
+  }).pipe(Effect.provide(harness(undefined, retryConfig))),
+);
+
+it.effect("refreshRetry keeps the previous access token until a new token is used", () =>
+  Effect.gen(function* () {
+    const { service, tokens } = yield* issue();
+    const next = yield* refreshed(service, tokens.refresh_token);
+
+    yield* service.verify(Redacted.make(tokens.access_token));
+    expect((yield* refreshed(service, tokens.refresh_token)).refresh_token).toBe(
+      next.refresh_token,
+    );
+    yield* service.verify(Redacted.make(next.access_token));
+    expect(
+      Exit.isFailure(yield* Effect.exit(service.verify(Redacted.make(tokens.access_token)))),
+    ).toBe(true);
+  }).pipe(Effect.provide(harness(undefined, retryConfig))),
+);
+
+it.effect("refreshRetry gives concurrent refreshes one refresh token", () =>
+  Effect.gen(function* () {
+    const { service, tokens } = yield* issue();
+
+    const all = yield* Effect.all(
+      Array.from({ length: 5 }, () => refreshed(service, tokens.refresh_token)),
+      { concurrency: "unbounded" },
+    );
+
+    expect(new Set(all.map((next) => next.refresh_token)).size).toBe(1);
+    for (const next of all) yield* service.verify(Redacted.make(next.access_token));
+    yield* refreshed(service, all[0].refresh_token);
+  }).pipe(Effect.provide(harness(undefined, retryConfig))),
+);
+
+// A copied token can only follow its client by repeating the previous token at every rotation.
+it.effect("refreshRetry revokes a grant repeated in three successive rotations", () =>
+  Effect.gen(function* () {
+    const { service, tokens } = yield* issue();
+    let client = tokens;
+    let copied = tokens.refresh_token;
+
+    for (let rotation = 0; rotation < 2; rotation++) {
+      const ahead = yield* refreshed(service, copied);
+
+      client = yield* refreshed(service, client.refresh_token);
+      yield* service.verify(Redacted.make(client.access_token));
+      yield* service.verify(Redacted.make(ahead.access_token));
+      copied = ahead.refresh_token;
+    }
+
+    const ahead = yield* refreshed(service, copied);
+
+    yield* refused(service, client.refresh_token);
+    yield* refused(service, ahead.refresh_token);
+    expect(
+      Exit.isFailure(yield* Effect.exit(service.verify(Redacted.make(ahead.access_token)))),
+    ).toBe(true);
+  }).pipe(Effect.provide(harness(undefined, retryConfig))),
+);
+
+it.effect("refreshRetry keeps a grant whose lost responses are not successive", () =>
+  Effect.gen(function* () {
+    const { service, tokens } = yield* issue();
+    let current = tokens.refresh_token;
+
+    for (const lost of [true, true, false, true, true, false]) {
+      if (lost) {
+        // Repeats within one rotation count once.
+        yield* refreshed(service, current);
+        yield* refreshed(service, current);
+      }
+      current = (yield* refreshed(service, current)).refresh_token;
+    }
+  }).pipe(Effect.provide(harness(undefined, retryConfig))),
+);
+
+it.effect("refreshRetry applies the current Authorization decision to a repeated response", () => {
+  let decision: {
+    scopes: readonly [typeof Read, ...Array<typeof Write>];
+    claims?: { role: string };
+  } = { scopes: [Read, Write], claims: { role: "editor" } };
+
+  return Effect.gen(function* () {
+    const { service, tokens } = yield* issue("alice", "read write");
+    const lost = yield* refreshed(service, tokens.refresh_token);
+
+    decision = { scopes: [Read] };
+    const repeated = yield* refreshed(service, tokens.refresh_token);
+
+    expect(repeated.refresh_token).toBe(lost.refresh_token);
+    expect(repeated.scope).toBe("read");
+
+    for (const token of [repeated.access_token, lost.access_token]) {
+      const access = yield* service.verify(Redacted.make(token));
+
+      expect(access.scopes).toEqual(["read"]);
+      expect(access.claims).toBeUndefined();
+    }
+  }).pipe(Effect.provide(authorized(() => Effect.succeed(decision), retryConfig)));
+});
+
+it.effect("refreshRetry recovers from an unknown rotation commit and not after revocation", () => {
+  let failures = 0;
+
+  return Effect.gen(function* () {
+    const { service, tokens } = yield* issue();
+
+    failures = 1;
+    expect((yield* service.handle(refresh(tokens.refresh_token))).status).toBe(503);
+    const next = yield* refreshed(service, tokens.refresh_token);
+    const access = yield* service.verify(Redacted.make(next.access_token));
+
+    const lost = yield* refreshed(service, next.refresh_token);
+
+    yield* service.revoke(access.grantId);
+    yield* refused(service, next.refresh_token);
+    yield* refused(service, lost.refresh_token);
+  }).pipe(
+    Effect.provide(
+      harness(
+        Effect.suspend(() => (failures-- > 0 ? OAuthServer.Unavailable.make({}) : Effect.void)),
+        retryConfig,
+      ),
+    ),
+  );
+});
 
 // https://github.com/yielded-dev/auth/issues/346: 30 days was the only grant lifetime.
 it.effect("grantLifetimeMillis sets when a grant ends, and refresh does not extend it", () =>
