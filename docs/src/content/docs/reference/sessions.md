@@ -32,15 +32,17 @@ when ordinary reads may still use a snapshot. See [cookie limits](./http#session
 
 ## Independent clocks
 
-Configure one shared future-clock tolerance when Auth and SQL use independent
-clocks. The default is `0`; `futureToleranceMillis` accepts integers from 0 to 60,000.
+Auth and SQL usually read different clocks. By default, Auth accepts timestamps up to
+one second in the future. Configure one shared tolerance when your clocks can differ
+by more; `futureToleranceMillis` accepts integers from 0 to 60,000, and `0` rejects
+any future timestamp.
 
 ```ts
 import { Layer } from "effect";
 import { Operations } from "@yielded/auth";
 
 const ClockPolicyLive = Operations.AuthenticationClock.layer({
-  futureToleranceMillis: 1_000,
+  futureToleranceMillis: 5_000,
 });
 const Live = AuthLive.pipe(Layer.provideMerge(ClockPolicyLive));
 ```
