@@ -239,6 +239,12 @@ export const makeRecordSchema = <S extends Schema.Codec<string, string>>(subject
     subjectId: Schema.optionalKey(checked),
     authentication: Schema.optionalKey(makeAuthenticationSchema(checked)),
     claims: Schema.optionalKey(AccessClaims),
+    /** Issued credentials carry `current`, so observing their use can change `version`
+     * without invalidating them. `previous` is present only until that first use.
+     */
+    rotation: Schema.optionalKey(
+      Schema.Struct({ current: Random, previous: Schema.optionalKey(Random) }),
+    ),
     expiresAtMillis: Schema.Natural,
   });
 };

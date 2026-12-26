@@ -31,6 +31,7 @@ Provide these to `oauth.layer`:
 | `clientMetadata`      | Optional `{ allowedOrigins }` policy for metadata and JWKS discovery |
 | `loginPath`           | Login route that returns to `oauth.paths.authorize`                  |
 | `keys`                | Signing keyring; use separate random material from session keys      |
+| `refreshRetry`        | `false` by default; let clients repeat a lost refresh response       |
 | `oauth.Identity`      | Verify the current application session                               |
 | `oauth.Clients`       | Optional client registrations from your storage                      |
 | `oauth.Authorization` | Optional scope decision and claims at each token issue               |
@@ -204,6 +205,13 @@ Tokens are opaque to clients. Refresh invalidates the previous access token, so
 clients serialize refresh and replace the token pair. Reusing a consumed code or
 refresh token revokes its grant. Logout is separate; trusted application code can
 call `Service.revoke(grantId)` when policy requires it.
+
+A client that loses a refresh response holds only the consumed token, so its next
+attempt revokes the grant and its user must connect again. Set `refreshRetry: true`
+to answer that attempt with the same replacement refresh token until a token from
+the lost response is first used. Until then the previous access token stays valid
+and a copied refresh token gets the same answer. Clients must still keep one refresh
+in flight. Upgrade every server replica before enabling it.
 
 Credentials are delivered after confirmed commits. An uncertain issuance outcome
 requires a new authorization flow. Exclude credentials and authorization/callback

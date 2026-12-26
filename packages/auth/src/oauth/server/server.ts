@@ -108,6 +108,9 @@ export interface ServerBinding<
   >;
 }
 
+/** A concurrent write won; internal to one token request. */
+class Contended extends Schema.TaggedError<Contended>()("OAuthServerContended", {}) {}
+
 const now = DateTime.now.pipe(Effect.map(DateTime.toEpochMillis));
 
 const noStore = {
@@ -275,9 +278,17 @@ export interface Options {
   /** Login must return to paths.authorize. Pending authorization stays in a private cookie. */
   readonly loginPath: string;
   readonly keys: SigningKeyring;
+  /** Let a client that lost a refresh response repeat the request. The previous refresh token
+   * returns the same replacement until a token from that response is first used; any later
+   * use revokes the grant. Defaults to false: every reuse revokes the grant.
+   */
+  readonly refreshRetry?: boolean;
 }
 
-export interface OpenIdOptions extends Omit<Options, "resource" | "clientMetadata"> {
+export interface OpenIdOptions extends Omit<
+  Options,
+  "resource" | "clientMetadata" | "refreshRetry"
+> {
   readonly identityKeys: IdentitySigningKeys;
   /** Explicit audience for application access. Defaults to this server's UserInfo endpoint. */
   readonly resource?: string;
@@ -462,6 +473,7 @@ const makeServer = <
               Schema.isBetween({ minimum: 1000, maximum: 600000 }),
             ),
             refreshTokens: Schema.Boolean,
+            refreshRetry: Schema.Boolean,
           }),
         )({
           ...options,
@@ -471,6 +483,7 @@ const makeServer = <
           accessTokenFormat: options.accessTokenFormat ?? "opaque",
           accessTokenLifetimeMillis: options.accessTokenLifetimeMillis ?? 600_000,
           refreshTokens: options.refreshTokens ?? false,
+          refreshRetry: options.refreshRetry ?? false,
           clients: options.clients.map((client) => ({
             ...client,
             redirectUris: [...client.redirectUris],
@@ -674,6 +687,25 @@ const makeServer = <
             return yield* reject("invalid_grant");
         });
 
+        const issuedVersion = (record: Record<Subject>) =>
+          record.rotation?.current ?? record.version;
+
+        /** The first use of a new token proves its response arrived: end the retry period.
+         * Losing this write to a rotation, revocation or another first use needs no repeat.
+         */
+        const settleRotation = Effect.fnUntraced(function* (
+          grantId: string,
+          record: Record<Subject>,
+        ) {
+          if (record.rotation?.previous === undefined) return;
+
+          yield* store.compareAndSet(namespace, grantId, record.version, {
+            ...record,
+            version: yield* random,
+            rotation: { current: record.rotation.current },
+          });
+        });
+
         const approve = Effect.fnUntraced(function* (
           grantId: string,
           before: Record<Subject>,
@@ -728,12 +760,15 @@ const makeServer = <
           if (token.kind !== "access") return yield* InvalidToken.make({});
           const { record } = yield* read(token);
 
+          const current = issuedVersion(record) === token.version;
+
           if (
             record.status !== "Active" ||
-            record.version !== token.version ||
+            (!current && record.rotation?.previous !== token.version) ||
             record.subjectId === undefined
           )
             return yield* InvalidToken.make({});
+          if (current) yield* settleRotation(token.grantId, record);
 
           return yield* Schema.decodeEffect(AccessSchema)({
             subjectId: record.subjectId,
@@ -1226,212 +1261,258 @@ const makeServer = <
               const expected = query.grant_type === "authorization_code" ? "code" : "refresh";
 
               if (token.kind !== expected) return yield* reject("invalid_grant");
-              const { record } = yield* read(token, client);
 
-              if (record.subjectId === undefined) return yield* reject("invalid_grant");
-              if (query.grant_type === "authorization_code") {
-                const digest = yield* digests
-                  .digest(Digest.sha256, new TextEncoder().encode(query.code_verifier))
+              const redeem = Effect.fnUntraced(function* (): Effect.fn.Return<
+                Response,
+                Rejected | InvalidToken | Unavailable | Contended
+              > {
+                const { record } = yield* read(token, client);
+
+                if (record.subjectId === undefined) return yield* reject("invalid_grant");
+                if (query.grant_type === "authorization_code") {
+                  const digest = yield* digests
+                    .digest(Digest.sha256, new TextEncoder().encode(query.code_verifier))
+                    .pipe(
+                      Effect.map(Base64Url.encode),
+                      Effect.catchCause((cause) =>
+                        Effect.failCause(Cause.map(cause, () => Unavailable.make({}))),
+                      ),
+                    );
+
+                  if (
+                    ((openId !== undefined || query.redirect_uri !== undefined) &&
+                      query.redirect_uri !== record.authorization.redirectUri) ||
+                    digest !== record.authorization.challenge
+                  )
+                    return yield* reject("invalid_grant");
+                }
+
+                const retried =
+                  config.refreshRetry &&
+                  expected === "refresh" &&
+                  record.status === "Active" &&
+                  record.rotation?.previous === token.version;
+
+                if (
+                  (!retried && issuedVersion(record) !== token.version) ||
+                  record.status !== (expected === "code" ? "Code" : "Active")
+                ) {
+                  // A valid consumed credential identifies a compromised grant family.
+                  yield* store.revoke(namespace, token.grantId);
+
+                  return yield* reject("invalid_grant");
+                }
+
+                const requested =
+                  query.grant_type === "refresh_token" && query.scope !== undefined
+                    ? yield* scopeList(query.scope)
+                    : yield* scopeList(record.authorization.scopes.join(" "));
+
+                if (!requested.every((scope) => record.authorization.scopes.includes(scope)))
+                  return yield* reject("invalid_scope");
+
+                const decision = yield* identity
+                  .authorize({
+                    subjectId: record.subjectId,
+                    authentication: record.authentication,
+                    clientId: record.authorization.clientId,
+                    resource: config.resource,
+                    scopes: requested,
+                    grantType: query.grant_type,
+                  })
                   .pipe(
-                    Effect.map(Base64Url.encode),
+                    Effect.flatMap(Schema.decodeEffect(AuthorizationResult)),
                     Effect.catchCause((cause) =>
                       Effect.failCause(Cause.map(cause, () => Unavailable.make({}))),
                     ),
                   );
 
                 if (
-                  ((openId !== undefined || query.redirect_uri !== undefined) &&
-                    query.redirect_uri !== record.authorization.redirectUri) ||
-                  digest !== record.authorization.challenge
+                  new Set(decision.scopes).size !== decision.scopes.length ||
+                  !decision.scopes.every((scope) => requested.includes(scope))
                 )
-                  return yield* reject("invalid_grant");
-              }
-              if (
-                record.version !== token.version ||
-                record.status !== (expected === "code" ? "Code" : "Active")
-              ) {
-                // A valid consumed credential identifies a compromised grant family.
-                yield* store.revoke(namespace, token.grantId);
+                  return yield* Unavailable.make({});
+                const [first, ...remaining] = decision.scopes;
 
-                return yield* reject("invalid_grant");
-              }
+                if (
+                  first === undefined ||
+                  (openId !== undefined && !decision.scopes.some((scope) => scope === "openid"))
+                )
+                  return yield* reject("access_denied");
 
-              const requested =
-                query.grant_type === "refresh_token" && query.scope !== undefined
-                  ? yield* scopeList(query.scope)
-                  : yield* scopeList(record.authorization.scopes.join(" "));
+                const granted: readonly [Scope, ...Scope[]] = [first, ...remaining];
+                const time = yield* now;
 
-              if (!requested.every((scope) => record.authorization.scopes.includes(scope)))
-                return yield* reject("invalid_scope");
+                const refreshEnabled =
+                  openId === undefined
+                    ? client.grantTypes === undefined || client.grantTypes.includes("refresh_token")
+                    : config.refreshTokens && client.grantTypes?.includes("refresh_token") === true;
 
-              const decision = yield* identity
-                .authorize({
-                  subjectId: record.subjectId,
-                  authentication: record.authentication,
-                  clientId: record.authorization.clientId,
-                  resource: config.resource,
-                  scopes: requested,
-                  grantType: query.grant_type,
-                })
-                .pipe(
-                  Effect.flatMap(Schema.decodeEffect(AuthorizationResult)),
-                  Effect.catchCause((cause) =>
-                    Effect.failCause(Cause.map(cause, () => Unavailable.make({}))),
-                  ),
+                const version = yield* random;
+
+                const next: Record<Subject> = retried
+                  ? record
+                  : {
+                      status: "Active",
+                      version,
+                      ...(config.refreshRetry && expected === "refresh"
+                        ? { rotation: { current: version, previous: token.version } }
+                        : {}),
+                      authorization: { ...record.authorization, scopes: granted },
+                      subjectId: record.subjectId,
+                      ...(record.authentication === undefined
+                        ? {}
+                        : { authentication: record.authentication }),
+                      ...(decision.claims === undefined ? {} : { claims: decision.claims }),
+                      expiresAtMillis:
+                        expected === "code"
+                          ? Math.min(
+                              time +
+                                (refreshEnabled
+                                  ? 30 * 86400_000
+                                  : config.accessTokenLifetimeMillis),
+                              record.authentication?.expiresAtMillis ?? Infinity,
+                            )
+                          : record.expiresAtMillis,
+                    };
+
+                const accessExpiry = Math.min(
+                  time + config.accessTokenLifetimeMillis,
+                  next.expiresAtMillis,
+                  record.authentication?.expiresAtMillis ?? Infinity,
                 );
 
-              if (
-                new Set(decision.scopes).size !== decision.scopes.length ||
-                !decision.scopes.every((scope) => requested.includes(scope))
-              )
-                return yield* Unavailable.make({});
-              const [first, ...remaining] = decision.scopes;
+                if (accessExpiry <= time) return yield* reject("invalid_grant");
 
-              if (
-                first === undefined ||
-                (openId !== undefined && !decision.scopes.some((scope) => scope === "openid"))
-              )
-                return yield* reject("access_denied");
+                const access =
+                  openId !== undefined &&
+                  jwtAccess !== undefined &&
+                  record.authentication !== undefined
+                    ? yield* openId.issueAccess({
+                        iss: config.origin,
+                        sub: record.subjectId,
+                        aud: config.resource,
+                        iat: Math.floor(time / 1000),
+                        exp: Math.floor(accessExpiry / 1000),
+                        jti: issuedVersion(next),
+                        grant_id: token.grantId,
+                        client_id: record.authorization.clientId,
+                        scope: granted.join(" "),
+                        auth_time: Math.floor(record.authentication.authenticatedAtMillis / 1000),
+                        sid: record.authentication.sessionId,
+                        ...(next.claims === undefined ? {} : { claims: next.claims }),
+                      })
+                    : yield* encode("access", token.grantId, issuedVersion(next), accessExpiry);
 
-              const granted: readonly [Scope, ...Scope[]] = [first, ...remaining];
-              const time = yield* now;
+                if (!Schema.is(BearerToken)(Redacted.value(access)))
+                  return yield* Unavailable.make({});
 
-              const refreshEnabled =
-                openId === undefined
-                  ? client.grantTypes === undefined || client.grantTypes.includes("refresh_token")
-                  : config.refreshTokens && client.grantTypes?.includes("refresh_token") === true;
+                // Reserve client authentication and a standard hint for revocation.
+                // Fresh assertions may differ from the exchange's assertion in size.
+                const revocation = new URLSearchParams({
+                  token: Redacted.value(access),
+                  token_type_hint: "access_token",
+                });
 
-              const next: Record<Subject> = {
-                status: "Active",
-                version: yield* random,
-                authorization: { ...record.authorization, scopes: granted },
-                subjectId: record.subjectId,
-                ...(record.authentication === undefined
-                  ? {}
-                  : { authentication: record.authentication }),
-                ...(decision.claims === undefined ? {} : { claims: decision.claims }),
-                expiresAtMillis:
-                  expected === "code"
-                    ? Math.min(
-                        time + (refreshEnabled ? 30 * 86400_000 : config.accessTokenLifetimeMillis),
-                        record.authentication?.expiresAtMillis ?? Infinity,
-                      )
-                    : record.expiresAtMillis,
-              };
+                for (const name of [
+                  "client_id",
+                  "client_secret",
+                  "client_assertion",
+                  "client_assertion_type",
+                ]) {
+                  const value = body[name];
 
-              const accessExpiry = Math.min(
-                time + config.accessTokenLifetimeMillis,
-                next.expiresAtMillis,
-                record.authentication?.expiresAtMillis ?? Infinity,
-              );
+                  if (value !== undefined)
+                    revocation.set(
+                      name,
+                      name === "client_assertion"
+                        ? "x".repeat(maximumClientAssertionLength)
+                        : value,
+                    );
+                }
+                if (revocation.toString().length > maximumFormBytes)
+                  return yield* Unavailable.make({});
 
-              if (accessExpiry <= time) return yield* reject("invalid_grant");
+                const refresh = refreshEnabled
+                  ? yield* encode(
+                      "refresh",
+                      token.grantId,
+                      issuedVersion(next),
+                      next.expiresAtMillis,
+                    )
+                  : undefined;
 
-              const access =
-                openId !== undefined &&
-                jwtAccess !== undefined &&
-                record.authentication !== undefined
-                  ? yield* openId.issueAccess({
-                      iss: config.origin,
-                      sub: record.subjectId,
-                      aud: config.resource,
-                      iat: Math.floor(time / 1000),
-                      exp: Math.floor(accessExpiry / 1000),
-                      jti: next.version,
-                      grant_id: token.grantId,
-                      client_id: record.authorization.clientId,
-                      scope: granted.join(" "),
-                      auth_time: Math.floor(record.authentication.authenticatedAtMillis / 1000),
-                      sid: record.authentication.sessionId,
-                      ...(next.claims === undefined ? {} : { claims: next.claims }),
-                    })
-                  : yield* encode("access", token.grantId, next.version, accessExpiry);
+                let idToken: Redacted.Redacted<string> | undefined;
 
-              if (!Schema.is(BearerToken)(Redacted.value(access)))
-                return yield* Unavailable.make({});
+                if (openId !== undefined && identity.openId !== undefined) {
+                  if (record.authentication === undefined) return yield* reject("invalid_grant");
 
-              // Reserve client authentication and a standard hint for revocation.
-              // Fresh assertions may differ from the exchange's assertion in size.
-              const revocation = new URLSearchParams({
-                token: Redacted.value(access),
-                token_type_hint: "access_token",
+                  const profile = yield* identity.openId.profile({
+                    subjectId: record.subjectId,
+                    clientId: record.authorization.clientId,
+                    scopes: granted,
+                  });
+
+                  idToken = yield* openId.issue({
+                    issuer: config.origin,
+                    clientId: record.authorization.clientId,
+                    authentication: record.authentication,
+                    ...(record.authorization.nonce === undefined
+                      ? {}
+                      : { nonce: record.authorization.nonce }),
+                    profile,
+                    scopes: granted,
+                    nowMillis: time,
+                  });
+                }
+
+                // Sign locally before the only commit; deliver credentials only after confirmation.
+                // A retry repeats what an earlier commit already issued.
+                if (config.refreshRetry && expected === "refresh") {
+                  if (
+                    !retried &&
+                    !(yield* store.compareAndSet(namespace, token.grantId, record.version, next))
+                  )
+                    return yield* Contended.make({});
+                } else
+                  yield* commit(token.grantId, record, next).pipe(
+                    Effect.catchCause((cause) =>
+                      Effect.gen(function* () {
+                        if (
+                          !cause.reasons.every(
+                            (reason) =>
+                              Cause.isFailReason(reason) &&
+                              reason.error._tag === "OAuthServerRejected",
+                          )
+                        )
+                          return yield* Effect.failCause(cause);
+
+                        const revoked = yield* Effect.exit(store.revoke(namespace, token.grantId));
+
+                        return yield* Effect.failCause(
+                          revoked._tag === "Failure" ? Cause.combine(cause, revoked.cause) : cause,
+                        );
+                      }),
+                    ),
+                  );
+
+                return json(
+                  TokenResponse.make({
+                    access_token: Redacted.value(access),
+                    token_type: "Bearer",
+                    expires_in: Math.floor((accessExpiry - time) / 1000),
+                    ...(refresh === undefined ? {} : { refresh_token: Redacted.value(refresh) }),
+                    ...(idToken === undefined ? {} : { id_token: Redacted.value(idToken) }),
+                    scope: next.authorization.scopes.join(" "),
+                  }),
+                );
               });
 
-              for (const name of [
-                "client_id",
-                "client_secret",
-                "client_assertion",
-                "client_assertion_type",
-              ]) {
-                const value = body[name];
-
-                if (value !== undefined)
-                  revocation.set(
-                    name,
-                    name === "client_assertion" ? "x".repeat(maximumClientAssertionLength) : value,
-                  );
-              }
-              if (revocation.toString().length > maximumFormBytes)
-                return yield* Unavailable.make({});
-
-              const refresh = refreshEnabled
-                ? yield* encode("refresh", token.grantId, next.version, next.expiresAtMillis)
-                : undefined;
-
-              let idToken: Redacted.Redacted<string> | undefined;
-
-              if (openId !== undefined && identity.openId !== undefined) {
-                if (record.authentication === undefined) return yield* reject("invalid_grant");
-
-                const profile = yield* identity.openId.profile({
-                  subjectId: record.subjectId,
-                  clientId: record.authorization.clientId,
-                  scopes: granted,
-                });
-
-                idToken = yield* openId.issue({
-                  issuer: config.origin,
-                  clientId: record.authorization.clientId,
-                  authentication: record.authentication,
-                  ...(record.authorization.nonce === undefined
-                    ? {}
-                    : { nonce: record.authorization.nonce }),
-                  profile,
-                  scopes: granted,
-                  nowMillis: time,
-                });
-              }
-
-              // Sign locally before the only commit; deliver credentials only after confirmation.
-              yield* commit(token.grantId, record, next).pipe(
-                Effect.catchCause((cause) =>
-                  Effect.gen(function* () {
-                    if (
-                      !cause.reasons.every(
-                        (reason) =>
-                          Cause.isFailReason(reason) && reason.error._tag === "OAuthServerRejected",
-                      )
-                    )
-                      return yield* Effect.failCause(cause);
-
-                    const revoked = yield* Effect.exit(store.revoke(namespace, token.grantId));
-
-                    return yield* Effect.failCause(
-                      revoked._tag === "Failure" ? Cause.combine(cause, revoked.cause) : cause,
-                    );
-                  }),
-                ),
-              );
-
-              return json(
-                TokenResponse.make({
-                  access_token: Redacted.value(access),
-                  token_type: "Bearer",
-                  expires_in: Math.floor((accessExpiry - time) / 1000),
-                  ...(refresh === undefined ? {} : { refresh_token: Redacted.value(refresh) }),
-                  ...(idToken === undefined ? {} : { id_token: Redacted.value(idToken) }),
-                  scope: granted.join(" "),
-                }),
+              // Another request changed the grant first: judge this token against the new state.
+              // One generation changes at most twice, by its first use and its rotation.
+              return yield* redeem().pipe(
+                Effect.retry({ times: 3, while: Schema.is(Contended) }),
+                Effect.catchTag("OAuthServerContended", () => Effect.fail(Unavailable.make({}))),
               );
             }
             if (web.method === "POST" && url.pathname === paths.revoke) {
