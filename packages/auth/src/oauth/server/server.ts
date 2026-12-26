@@ -275,9 +275,17 @@ export interface Options {
   /** Login must return to paths.authorize. Pending authorization stays in a private cookie. */
   readonly loginPath: string;
   readonly keys: SigningKeyring;
+  /**
+   * How long a grant with refresh lasts from its code exchange; refresh does not extend it.
+   * Defaults to 30 days; accepts one second through 100 years.
+   */
+  readonly grantLifetimeMillis?: number;
 }
 
-export interface OpenIdOptions extends Omit<Options, "resource" | "clientMetadata"> {
+export interface OpenIdOptions extends Omit<
+  Options,
+  "resource" | "clientMetadata" | "grantLifetimeMillis"
+> {
   readonly identityKeys: IdentitySigningKeys;
   /** Explicit audience for application access. Defaults to this server's UserInfo endpoint. */
   readonly resource?: string;
@@ -461,6 +469,9 @@ const makeServer = <
             accessTokenLifetimeMillis: Schema.Int.check(
               Schema.isBetween({ minimum: 1000, maximum: 600000 }),
             ),
+            grantLifetimeMillis: Schema.Int.check(
+              Schema.isBetween({ minimum: 1000, maximum: 100 * 365 * 86_400_000 }),
+            ),
             refreshTokens: Schema.Boolean,
           }),
         )({
@@ -470,6 +481,7 @@ const makeServer = <
           scopes,
           accessTokenFormat: options.accessTokenFormat ?? "opaque",
           accessTokenLifetimeMillis: options.accessTokenLifetimeMillis ?? 600_000,
+          grantLifetimeMillis: options.grantLifetimeMillis ?? 30 * 86_400_000,
           refreshTokens: options.refreshTokens ?? false,
           clients: options.clients.map((client) => ({
             ...client,
@@ -1313,7 +1325,10 @@ const makeServer = <
                 expiresAtMillis:
                   expected === "code"
                     ? Math.min(
-                        time + (refreshEnabled ? 30 * 86400_000 : config.accessTokenLifetimeMillis),
+                        time +
+                          (refreshEnabled
+                            ? config.grantLifetimeMillis
+                            : config.accessTokenLifetimeMillis),
                         record.authentication?.expiresAtMillis ?? Infinity,
                       )
                     : record.expiresAtMillis,

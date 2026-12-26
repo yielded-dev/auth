@@ -31,6 +31,7 @@ Provide these to `oauth.layer`:
 | `clientMetadata`      | Optional `{ allowedOrigins }` policy for metadata and JWKS discovery |
 | `loginPath`           | Login route that returns to `oauth.paths.authorize`                  |
 | `keys`                | Signing keyring; use separate random material from session keys      |
+| `grantLifetimeMillis` | Optional grant lifetime with refresh; 30 days by default             |
 | `oauth.Identity`      | Verify the current application session                               |
 | `oauth.Clients`       | Optional client registrations from your storage                      |
 | `oauth.Authorization` | Optional scope decision and claims at each token issue               |
@@ -204,6 +205,9 @@ Tokens are opaque to clients. Refresh invalidates the previous access token, so
 clients serialize refresh and replace the token pair. Reusing a consumed code or
 refresh token revokes its grant. Logout is separate; trusted application code can
 call `Service.revoke(grantId)` when policy requires it.
+
+Set `grantLifetimeMillis` to change how long users stay connected. A longer grant also
+keeps a stolen refresh token useful for longer, so let users revoke their grants.
 
 Credentials are delivered after confirmed commits. An uncertain issuance outcome
 requires a new authorization flow. Exclude credentials and authorization/callback
