@@ -147,3 +147,38 @@ jobs:
         with:
           github-token: ${{ steps.app-token.outputs.token }}
           script: ./node_modules/.bin/vp run --no-cache release:checked-publish
+
+  # Betas publish under `beta`, which leaves plain installs on whatever `latest` last named.
+  latest:
+    name: Point latest at the current beta
+    needs: [publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      # Trusted publishing can move dist-tags from npm 12.2.0.
+      - name: Upgrade npm for trusted dist-tags
+        run: npm install --global npm@12.2.3
+
+      - name: Move latest
+        run: |
+          specs=$(jq -r 'select(.private != true) | "\(.name)@\(.version)"' packages/*/package.json)
+          for spec in $specs; do
+            [[ "$spec" == *-beta.* ]] || continue
+            # npm can take several minutes to serve a version it has accepted.
+            until npm view "$spec" version --prefer-online > /dev/null 2>&1; do sleep 15; done
+            npm dist-tag add "$spec" latest
+          done
