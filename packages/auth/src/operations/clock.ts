@@ -15,15 +15,16 @@ export class AuthenticationClockConfigurationError extends Schema.TaggedError<Au
   {},
 ) {}
 
-const strict = Object.freeze({ futureToleranceMillis: 0 });
+const defaultPolicy = Object.freeze({ futureToleranceMillis: 1_000 });
 
 /** One deployment policy for authentication, sessions and their persistence owners.
- * The strict default does not synchronize clocks or measure their offset. */
+ * The one-second default allows for ordinary offset between hosts. It does not
+ * synchronize clocks or measure their offset. */
 export class AuthenticationClock extends Context.Reference<AuthenticationClockPolicy>(
   "effect-auth/operations/AuthenticationClock",
-  { defaultValue: () => strict },
+  { defaultValue: () => defaultPolicy },
 ) {
-  static readonly defaultLayer = Layer.succeed(AuthenticationClock, strict);
+  static readonly defaultLayer = Layer.succeed(AuthenticationClock, defaultPolicy);
 
   static readonly layer = (policy: AuthenticationClockPolicy) =>
     Layer.effect(
