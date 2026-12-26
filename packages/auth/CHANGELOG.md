@@ -1,5 +1,13 @@
 # @yielded/auth
 
+## 0.1.0-beta.52
+
+### Patch Changes
+
+- [#350](https://github.com/yielded-dev/auth/pull/350) [`ac6dc69`](https://github.com/yielded-dev/auth/commit/ac6dc69e3725158551e5c212bf79565d8d670ee8) Thanks [@danieljvdm](https://github.com/danieljvdm)! - Accept authentication timestamps up to one second in the future by default, so sign-in succeeds when the database clock is slightly behind the application. **BEHAVIOR CHANGE:** Provide `AuthenticationClock.layer({ futureToleranceMillis: 0 })` to keep rejecting any future timestamp.
+- Updated dependencies []:
+  - @yielded/oauth@0.1.0-beta.52
+
 ## 0.1.0-beta.51
 
 ### Minor Changes
