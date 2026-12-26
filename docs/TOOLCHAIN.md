@@ -68,13 +68,16 @@ for consumer-visible changes; inspect the plan with `vp run changeset status`.
 Retain consumed notes in `.changeset/pre/` for the stable release. Leaving
 prerelease mode requires an explicit release decision.
 
+Betas publish under npm's `beta` tag. The release workflow then points `latest` at
+the same version, so plain installs get the current beta.
+
 To enable automated releases:
 
 1. Give the release GitHub App contents and pull-request write access.
 2. Configure repository secrets `EFFECT_AUTH_APP_ID` and `EFFECT_AUTH_APP_PRIVATE_KEY`.
 3. Configure npm trusted publishing for each public package from `yielded-dev/auth`,
-   workflow `release.yml`, with direct publishing enabled. A package's first
-   publication may require an authenticated owner.
+   workflow `release.yml`, with direct publishing and `npm dist-tag` enabled. A
+   package's first publication may require an authenticated owner.
 4. Set the repository variable `RELEASE_ENABLED=true`.
 
 For an authorized manual release, run the handoff gate,
