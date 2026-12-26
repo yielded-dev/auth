@@ -214,6 +214,11 @@ passkeys. Use the original D1 database binding, not a
 The same composed API uses atomic batches rather than interactive transactions;
 password and phone provisioning must return subject values as described above.
 
+A Worker and its D1 database run on different machines. Allow for
+[independent clocks](./sessions#independent-clocks): at the default tolerance of `0`,
+sign-in is rejected whenever the database clock is behind the Worker's. Local
+Miniflare runs share one clock and do not show this.
+
 Export the managed tables for Drizzle Kit. Bundle generated SQL and apply it before
 serving auth, or use your D1 migration runner:
 
