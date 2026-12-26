@@ -1533,3 +1533,19 @@ it.effect("Authorization failure returns 503 and issues nothing", () =>
     expect((yield* flow.service.handle(exchange(flow.code))).status).toBe(503);
   }).pipe(Effect.provide(authorized(() => Effect.fail(OAuthServer.Unavailable.make({}))))),
 );
+
+// https://github.com/yielded-dev/auth/issues/346: 30 days was the only grant lifetime.
+it.effect("grantLifetimeMillis sets when a grant ends, and refresh does not extend it", () =>
+  Effect.gen(function* () {
+    const { service, tokens } = yield* issue();
+
+    yield* TestClock.adjust("60 days");
+    const response = yield* service.handle(refresh(tokens.refresh_token));
+
+    expect(response.status).toBe(200);
+    const next = yield* body(response, Tokens);
+
+    yield* TestClock.adjust("30 days");
+    expect((yield* service.handle(refresh(next.refresh_token))).status).toBe(400);
+  }).pipe(Effect.provide(harness(undefined, { ...config, grantLifetimeMillis: 90 * 86_400_000 }))),
+);
