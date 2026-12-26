@@ -1,5 +1,18 @@
 # @yielded/auth
 
+## 0.1.0-beta.51
+
+### Minor Changes
+
+- [#347](https://github.com/yielded-dev/auth/pull/347) [`26ab900`](https://github.com/yielded-dev/auth/commit/26ab900447eee6f5d2aafd5607385fbe5d12bb40) Thanks [@magoz](https://github.com/magoz)! - Add `grantLifetimeMillis` to `OAuthServer` layers to change how long a grant with refresh lasts, up to 365 days; it stays 30 days by default.
+
+- [#344](https://github.com/yielded-dev/auth/pull/344) [`70e0565`](https://github.com/yielded-dev/auth/commit/70e0565f6ef93012da92705df79b6fb6b9ca5468) Thanks [@magoz](https://github.com/magoz)! - Add `refreshRetry` to `OAuthServer` layers so a client that lost a refresh response can repeat the request until a token from that response is first used.
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @yielded/oauth@0.1.0-beta.51
+
 ## 0.1.0-beta.50
 
 ### Patch Changes

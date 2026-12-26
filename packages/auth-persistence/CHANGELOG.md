@@ -1,5 +1,13 @@
 # @yielded/auth-persistence
 
+## 0.1.0-beta.51
+
+### Patch Changes
+
+- [#342](https://github.com/yielded-dev/auth/pull/342) [`6b34d64`](https://github.com/yielded-dev/auth/commit/6b34d6458969c9f3758c99eda7c1573442de5403) Thanks [@DavideSegullo](https://github.com/DavideSegullo)! - Fix registration of new subjects with a passkey, which failed with `PasskeyUnavailable`.
+- Updated dependencies [[`26ab900`](https://github.com/yielded-dev/auth/commit/26ab900447eee6f5d2aafd5607385fbe5d12bb40), [`70e0565`](https://github.com/yielded-dev/auth/commit/70e0565f6ef93012da92705df79b6fb6b9ca5468)]:
+  - @yielded/auth@0.1.0-beta.51
+
 ## 0.1.0-beta.50
 
 ### Patch Changes

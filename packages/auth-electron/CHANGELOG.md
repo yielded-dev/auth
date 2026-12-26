@@ -1,5 +1,12 @@
 # @yielded/auth-electron
 
+## 0.1.0-beta.51
+
+### Patch Changes
+
+- Updated dependencies [[`26ab900`](https://github.com/yielded-dev/auth/commit/26ab900447eee6f5d2aafd5607385fbe5d12bb40), [`70e0565`](https://github.com/yielded-dev/auth/commit/70e0565f6ef93012da92705df79b6fb6b9ca5468)]:
+  - @yielded/auth@0.1.0-beta.51
+
 ## 0.1.0-beta.50
 
 ### Patch Changes
