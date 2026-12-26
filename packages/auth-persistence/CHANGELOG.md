@@ -1,5 +1,12 @@
 # @yielded/auth-persistence
 
+## 0.1.0-beta.52
+
+### Patch Changes
+
+- Updated dependencies [[`ac6dc69`](https://github.com/yielded-dev/auth/commit/ac6dc69e3725158551e5c212bf79565d8d670ee8)]:
+  - @yielded/auth@0.1.0-beta.52
+
 ## 0.1.0-beta.51
 
 ### Patch Changes
