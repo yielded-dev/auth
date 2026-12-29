@@ -25,7 +25,7 @@ import { AuthRequest } from "../auth/AuthRequest";
 import { maintainSession, type SessionApi, type SessionApiError } from "../auth/session";
 import { HookDenied } from "../hooks/models";
 import { OperationHttpConfigurationError, OperationHttpError } from "../http-operation/errors";
-import type { HttpCredentials } from "../http-operation/models";
+import type { HttpCredentials, OperationHttpConfiguration } from "../http-operation/models";
 import { OperationHttpInvocation } from "../http-operation/OperationHttpInvocation";
 import {
   configurationLayer,

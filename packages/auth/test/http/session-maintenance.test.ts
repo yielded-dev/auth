@@ -85,7 +85,7 @@ const fixture = Effect.gen(function* () {
   const events: string[] = [];
 
   const infrastructure = Layer.mergeAll(
-    WebCrypto.layerWebCrypto,
+    WebCrypto.layer,
     Layer.succeed(Sessions.SessionSigningKeys, {
       activeKeyId: "test",
       keys: [
