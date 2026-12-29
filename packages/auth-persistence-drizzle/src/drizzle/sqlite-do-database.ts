@@ -13,7 +13,6 @@ type NativeDatabase<T extends AnyRelations> = EffectSQLiteDoDatabase<T> & {
 type Queries<T extends AnyRelations> = Pick<
   NativeDatabase<T>,
   | "query"
-  | "$cache"
   | "$with"
   | "$count"
   | "with"
@@ -66,7 +65,6 @@ export const makeDatabase = Effect.fnUntraced(function* <T extends AnyRelations>
 
   const queries: Queries<T> = {
     query: database.query,
-    $cache: database.$cache,
     $with: database.$with.bind(database),
     $count: database.$count.bind(database),
     with: database.with.bind(database),

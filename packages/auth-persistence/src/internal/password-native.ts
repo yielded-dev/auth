@@ -144,12 +144,10 @@ export const makeNativePasswordServices = Effect.fnUntraced(function* (
     const subjectRow = subject.decode(rows[0], "password_subject_");
     const decodedId = yield* mapping.subjectId.toSubject(subjectRow[s.id]);
 
-    if (
-      !(
-        decodedId === subjectId &&
-        (locked === undefined || subjectRow[s.securityRevision] === locked[s.securityRevision])
-      )
-    )
+    if (!(
+      decodedId === subjectId &&
+      (locked === undefined || subjectRow[s.securityRevision] === locked[s.securityRevision])
+    ))
       return yield* invalidState();
     const password = credential.decode(rows[0], "password_credential_");
     const passwordRow = password[c.credentialId] === null ? undefined : password;
@@ -217,12 +215,10 @@ export const makeNativePasswordServices = Effect.fnUntraced(function* (
             .pipe(Effect.flatMap(P.snapshotPasswordCredential));
 
     if (snapshot !== undefined) {
-      if (
-        !(
-          snapshot.revision.subjectId === subjectId &&
-          snapshot.credentialId === passwordRow?.[c.credentialId]
-        )
-      )
+      if (!(
+        snapshot.revision.subjectId === subjectId &&
+        snapshot.credentialId === passwordRow?.[c.credentialId]
+      ))
         return yield* invalidState();
     }
 
@@ -372,13 +368,11 @@ export const makeNativePasswordServices = Effect.fnUntraced(function* (
           input.expectedRevision.securityRevision,
         );
 
-        if (
-          !(
-            nextSecurityRevision !== input.expectedRevision.securityRevision &&
-            credentialRevision !== input.credential?.credentialRevision &&
-            verifierVersion !== input.credential?.verifierVersion
-          )
-        )
+        if (!(
+          nextSecurityRevision !== input.expectedRevision.securityRevision &&
+          credentialRevision !== input.credential?.credentialRevision &&
+          verifierVersion !== input.credential?.verifierVersion
+        ))
           return yield* invalidState();
 
         const freshUntil = Effect.fnUntraced(function* (
@@ -547,47 +541,41 @@ export const makeNativePasswordServices = Effect.fnUntraced(function* (
                 input.credential?.identifier,
               );
 
-              if (
-                !(
-                  final !== undefined &&
-                  s.isActiveStatus(final.subjectRow[s.status]) &&
-                  final.revision.securityRevision === nextSecurityRevision &&
-                  final.revision.credentials.length === expectedFactors.length &&
-                  expectedFactors.every((factor) =>
-                    final.revision.credentials.some(
-                      (entry) =>
-                        entry.credentialId === factor.credentialId &&
-                        entry.revision === factor.revision,
-                    ),
-                  ) &&
-                  final.now >= state.now &&
-                  final.now < deadline
-                )
-              )
+              if (!(
+                final !== undefined &&
+                s.isActiveStatus(final.subjectRow[s.status]) &&
+                final.revision.securityRevision === nextSecurityRevision &&
+                final.revision.credentials.length === expectedFactors.length &&
+                expectedFactors.every((factor) =>
+                  final.revision.credentials.some(
+                    (entry) =>
+                      entry.credentialId === factor.credentialId &&
+                      entry.revision === factor.revision,
+                  ),
+                ) &&
+                final.now >= state.now &&
+                final.now < deadline
+              ))
                 return yield* invalidState();
               const password = final.passwordRow;
 
-              if (
-                !(
-                  password !== undefined &&
-                  password[c.credentialId] === credentialId &&
-                  password[c.credentialRevision] === credentialRevision &&
-                  password[c.verifierVersion] === verifierVersion &&
-                  password[c.verifier] === Redacted.value(input.replacement.verifier) &&
-                  password[c.normalization] === input.replacement.normalization
-                )
-              )
+              if (!(
+                password !== undefined &&
+                password[c.credentialId] === credentialId &&
+                password[c.credentialRevision] === credentialRevision &&
+                password[c.verifierVersion] === verifierVersion &&
+                password[c.verifier] === Redacted.value(input.replacement.verifier) &&
+                password[c.normalization] === input.replacement.normalization
+              ))
                 return yield* invalidState();
               if (input.credential !== undefined) {
-                if (
-                  !(
-                    final.snapshot !== undefined &&
-                    final.snapshot.identifierBindingRevision ===
-                      input.credential.identifierBindingRevision &&
-                    final.snapshot.identifierVerifiedAtMillis ===
-                      input.credential.identifierVerifiedAtMillis
-                  )
-                )
+                if (!(
+                  final.snapshot !== undefined &&
+                  final.snapshot.identifierBindingRevision ===
+                    input.credential.identifierBindingRevision &&
+                  final.snapshot.identifierVerifiedAtMillis ===
+                    input.credential.identifierVerifiedAtMillis
+                ))
                   return yield* invalidState();
               }
             }).pipe(

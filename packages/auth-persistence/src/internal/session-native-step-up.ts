@@ -105,17 +105,15 @@ export const makeNativeSessionStepUpServices = Effect.fnUntraced(function* <Clai
   const decode = Effect.fnUntraced(function* (stored: StoredSessionPending) {
     const intent = yield* decodeStepUpIntent(stored.snapshot);
 
-    if (
-      !(
-        intent.digest === stored.digest &&
-        intent.version === stored.version &&
-        intent.flowId === stored.flowId &&
-        intent.bindingDigest === stored.bindingDigest &&
-        intent.revision.subjectId === stored.subjectId &&
-        DateTime.toEpochMillis(intent.expiresAt) === stored.expiresAtMillis &&
-        intent.attemptLimit === stored.attemptLimit
-      )
-    )
+    if (!(
+      intent.digest === stored.digest &&
+      intent.version === stored.version &&
+      intent.flowId === stored.flowId &&
+      intent.bindingDigest === stored.bindingDigest &&
+      intent.revision.subjectId === stored.subjectId &&
+      DateTime.toEpochMillis(intent.expiresAt) === stored.expiresAtMillis &&
+      intent.attemptLimit === stored.attemptLimit
+    ))
       return yield* invalidSessionState();
 
     return intent;
@@ -446,9 +444,9 @@ export const makeNativeSessionStepUpServices = Effect.fnUntraced(function* <Clai
               check: Effect.gen(function* () {
                 const actual = yield* state.read(intent.revision.subjectId);
 
-                if (
-                  !(actual !== undefined && sameSessionRevision(actual.revision, evidence.revision))
-                )
+                if (!(
+                  actual !== undefined && sameSessionRevision(actual.revision, evidence.revision)
+                ))
                   return yield* invalidSessionState();
                 yield* sessionEvidenceDeadline(evidence, plan.baseRequirement, actual.now);
                 yield* sessionEvidenceDeadline(evidence, actual.requirement, actual.now);

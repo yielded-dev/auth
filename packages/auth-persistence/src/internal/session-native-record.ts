@@ -94,16 +94,14 @@ export const makeNativeSessionRecords = Effect.fnUntraced(function* <Claims>(
     const expiresAt = mapping.clock.decodeInstant(row[s.expiresAt]);
     const absolute = mapping.clock.decodeInstant(row[s.absoluteExpiresAt]);
 
-    if (
-      !(
-        decoded.subjectId === subjectId &&
-        decoded.sessionId === sessionId &&
-        decoded.digest === digest &&
-        decoded.securityRevision === revision &&
-        DateTime.toEpochMillis(decoded.expiresAt) === expiresAt &&
-        DateTime.toEpochMillis(decoded.absoluteExpiresAt) === absolute
-      )
-    )
+    if (!(
+      decoded.subjectId === subjectId &&
+      decoded.sessionId === sessionId &&
+      decoded.digest === digest &&
+      decoded.securityRevision === revision &&
+      DateTime.toEpochMillis(decoded.expiresAt) === expiresAt &&
+      DateTime.toEpochMillis(decoded.absoluteExpiresAt) === absolute
+    ))
       return yield* invalidSessionState();
     yield* Schema.decodeEffect(SessionId)(sessionId);
     yield* Schema.decodeEffect(SessionCredentialVersion)(decoded.credentialVersion);

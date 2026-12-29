@@ -203,12 +203,10 @@ export const makeNativeEmailRegistrationServices = Effect.fnUntraced(function* <
               | undefined;
 
             if (prior !== undefined) {
-              if (
-                !(
-                  prior[i.namespace] === input.identifier.namespace &&
-                  prior[i.value] === input.identifier.value
-                )
-              )
+              if (!(
+                prior[i.namespace] === input.identifier.namespace &&
+                prior[i.value] === input.identifier.value
+              ))
                 return yield* invalidState();
               if (prior[i.verifiedAt] !== null || !i.isMutableTarget(prior))
                 return yield* prepare({ _tag: "Rejected" }, project);
@@ -387,12 +385,10 @@ export const makeNativeEmailRegistrationServices = Effect.fnUntraced(function* <
                   const rows =
                     yield* sql`select ${identifier.fields("email_registration_final_")} from ${identifier.name} where ${identifierKey(input.identifier)} and ${sql.and(conditions)} limit 2`;
 
-                  if (
-                    !(
-                      rows.length === 1 &&
-                      i.isCurrent(identifier.decode(rows[0]!, "email_registration_final_"))
-                    )
-                  )
+                  if (!(
+                    rows.length === 1 &&
+                    i.isCurrent(identifier.decode(rows[0]!, "email_registration_final_"))
+                  ))
                     return yield* invalidState();
                 }).pipe(
                   Effect.catchCause((cause) =>

@@ -122,11 +122,9 @@ export const makeNativeEmailReader = Effect.fnUntraced(function* (
       const factor = selected(authority, row, "email_authority_", a.credentialId);
 
       if (factor === undefined) continue;
-      if (
-        !(
-          (yield* owned(factor, a.subjectId, input.subjectId)) && a.isActiveStatus(factor[a.status])
-        )
-      )
+      if (!(
+        (yield* owned(factor, a.subjectId, input.subjectId)) && a.isActiveStatus(factor[a.status])
+      ))
         return yield* invalidEmailState();
       if (!!factors.some((f) => f.credentialId === factor[a.credentialId]))
         return yield* invalidEmailState();
@@ -163,15 +161,13 @@ export const makeNativeEmailReader = Effect.fnUntraced(function* (
         !(yield* owned(credentialRow, c.subjectId, input.subjectId))
       )
         return undefined;
-      if (
-        !(
-          identifierRow[i.namespace] === value.namespace &&
-          identifierRow[i.value] === value.value &&
-          credentialRow[c.moduleId] === input.moduleId &&
-          credentialRow[c.identifierNamespace] === value.namespace &&
-          credentialRow[c.identifierValue] === value.value
-        )
-      )
+      if (!(
+        identifierRow[i.namespace] === value.namespace &&
+        identifierRow[i.value] === value.value &&
+        credentialRow[c.moduleId] === input.moduleId &&
+        credentialRow[c.identifierNamespace] === value.namespace &&
+        credentialRow[c.identifierValue] === value.value
+      ))
         return yield* invalidEmailState();
       if (
         !revision.credentials.some(
@@ -196,22 +192,18 @@ export const makeNativeEmailReader = Effect.fnUntraced(function* (
       });
     });
 
-    if (
-      !(
-        targetRow === undefined ||
-        (targetRow[i.namespace] === input.identifier.namespace &&
-          targetRow[i.value] === input.identifier.value)
-      )
-    )
+    if (!(
+      targetRow === undefined ||
+      (targetRow[i.namespace] === input.identifier.namespace &&
+        targetRow[i.value] === input.identifier.value)
+    ))
       return yield* invalidEmailState();
-    if (
-      !(
-        targetFactor === undefined ||
-        (targetFactor[c.moduleId] === input.moduleId &&
-          targetFactor[c.identifierNamespace] === input.identifier.namespace &&
-          targetFactor[c.identifierValue] === input.identifier.value)
-      )
-    )
+    if (!(
+      targetFactor === undefined ||
+      (targetFactor[c.moduleId] === input.moduleId &&
+        targetFactor[c.identifierNamespace] === input.identifier.namespace &&
+        targetFactor[c.identifierValue] === input.identifier.value)
+    ))
       return yield* invalidEmailState();
     const now = Number(first.engine_now);
 
@@ -246,9 +238,9 @@ export const makeNativeEmailReader = Effect.fnUntraced(function* (
     if (!(rows.length === 1)) return yield* invalidEmailState();
     const row = table.decode(rows[0]!, "email_lookup_");
 
-    if (
-      !(row[i.namespace] === input.identifier.namespace && row[i.value] === input.identifier.value)
-    )
+    if (!(
+      row[i.namespace] === input.identifier.namespace && row[i.value] === input.identifier.value
+    ))
       return yield* invalidEmailState();
     if (!i.isCurrent(row) || row[i.verifiedAt] === null || row[i.verifiedAt] === undefined)
       return Option.none();

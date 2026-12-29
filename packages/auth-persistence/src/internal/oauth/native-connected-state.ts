@@ -97,20 +97,18 @@ export const makeOAuthNativeConnectedState = Effect.fnUntraced(function* (
     const c = value.context;
     const identityKey = yield* oauthIdentityKey(c.identity);
 
-    if (
-      !(
-        row[g.moduleId] === c.moduleId &&
-        row[g.grantId] === c.grantId &&
-        mapping.subjectId.equals(row[g.subjectId], nativeId) &&
-        mapping.subjectId.equals(yield* mapping.subjectId.toNative(c.subjectId), nativeId) &&
-        row[g.identityKey] === identityKey &&
-        row[g.profileKey] === c.configuration.profile.key &&
-        row[g.grantVersion] === c.grantVersion &&
-        row[g.tokenVersion] === c.tokenVersion &&
-        mapping.clock.decodeInstant(row[g.expiresAt]) ===
-          Math.max(c.metadata.useUntilMillis, c.metadata.refreshUseUntilMillis ?? 0)
-      )
-    )
+    if (!(
+      row[g.moduleId] === c.moduleId &&
+      row[g.grantId] === c.grantId &&
+      mapping.subjectId.equals(row[g.subjectId], nativeId) &&
+      mapping.subjectId.equals(yield* mapping.subjectId.toNative(c.subjectId), nativeId) &&
+      row[g.identityKey] === identityKey &&
+      row[g.profileKey] === c.configuration.profile.key &&
+      row[g.grantVersion] === c.grantVersion &&
+      row[g.tokenVersion] === c.tokenVersion &&
+      mapping.clock.decodeInstant(row[g.expiresAt]) ===
+        Math.max(c.metadata.useUntilMillis, c.metadata.refreshUseUntilMillis ?? 0)
+    ))
       return yield* invalidState();
 
     const state = yield* Schema.decodeUnknownEffect(M.OAuthConnectedGrantSnapshot.fields.state)(
@@ -118,24 +116,20 @@ export const makeOAuthNativeConnectedState = Effect.fnUntraced(function* (
     );
 
     if (state === "Refreshing") {
-      if (
-        !(
-          typeof row[g.refreshClaimId] === "string" &&
-          typeof row[g.refreshNextTokenVersion] === "string" &&
-          row[g.refreshClaimedAt] !== null &&
-          row[g.refreshClaimExpiresAt] !== null
-        )
-      )
+      if (!(
+        typeof row[g.refreshClaimId] === "string" &&
+        typeof row[g.refreshNextTokenVersion] === "string" &&
+        row[g.refreshClaimedAt] !== null &&
+        row[g.refreshClaimExpiresAt] !== null
+      ))
         return yield* invalidState();
     } else {
-      if (
-        !(
-          row[g.refreshClaimId] === null &&
-          row[g.refreshNextTokenVersion] === null &&
-          row[g.refreshClaimedAt] === null &&
-          row[g.refreshClaimExpiresAt] === null
-        )
-      )
+      if (!(
+        row[g.refreshClaimId] === null &&
+        row[g.refreshNextTokenVersion] === null &&
+        row[g.refreshClaimedAt] === null &&
+        row[g.refreshClaimExpiresAt] === null
+      ))
         return yield* invalidState();
     }
 

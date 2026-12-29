@@ -487,20 +487,18 @@ export const makeNativeEmailAddressServices = Effect.fnUntraced(function* (
                     }),
               });
 
-              if (
-                !(
-                  final !== undefined &&
-                  sameEmailRevision(final.revision, revision) &&
-                  final.now >= current.now &&
-                  final.now < deadline &&
-                  final.targetSnapshot !== undefined &&
-                  final.targetSnapshot.credentialId === targetCredentialId &&
-                  final.targetSnapshot.credentialRevision === targetCredentialRevision &&
-                  final.targetSnapshot.identifierRevision === targetIdentifierRevision &&
-                  (yield* mapping.decodeInstant(final.targetIdentifier![i.verifiedAt])) ===
-                    current.now
-                )
-              )
+              if (!(
+                final !== undefined &&
+                sameEmailRevision(final.revision, revision) &&
+                final.now >= current.now &&
+                final.now < deadline &&
+                final.targetSnapshot !== undefined &&
+                final.targetSnapshot.credentialId === targetCredentialId &&
+                final.targetSnapshot.credentialRevision === targetCredentialRevision &&
+                final.targetSnapshot.identifierRevision === targetIdentifierRevision &&
+                (yield* mapping.decodeInstant(final.targetIdentifier![i.verifiedAt])) ===
+                  current.now
+              ))
                 return yield* invalidState();
               const policy = yield* s.decodeActionRequirement(final.subject, action);
 
@@ -513,24 +511,22 @@ export const makeNativeEmailAddressServices = Effect.fnUntraced(function* (
               )
                 return yield* invalidState();
               if (source !== undefined) {
-                if (
-                  !(
-                    final.sourceIdentifier !== undefined &&
-                    final.sourceCredential !== undefined &&
-                    final.sourceAuthority !== undefined &&
-                    (yield* mapping.subjectId.toSubject(final.sourceAuthority[a.subjectId])) ===
-                      revision.subjectId &&
-                    final.sourceAuthority[a.credentialId] === source.credentialId &&
-                    final.sourceAuthority[a.revision] === sourceCredentialRevision &&
-                    !a.isActiveStatus(final.sourceAuthority[a.status]) &&
-                    (yield* mapping.subjectId.toSubject(final.sourceIdentifier[i.subjectId])) ===
-                      revision.subjectId &&
-                    final.sourceIdentifier[i.bindingRevision] === sourceIdentifierRevision &&
-                    !i.isCurrent(final.sourceIdentifier) &&
-                    final.sourceCredential[c.credentialRevision] === sourceCredentialRevision &&
-                    !c.isActiveStatus(final.sourceCredential[c.status])
-                  )
-                )
+                if (!(
+                  final.sourceIdentifier !== undefined &&
+                  final.sourceCredential !== undefined &&
+                  final.sourceAuthority !== undefined &&
+                  (yield* mapping.subjectId.toSubject(final.sourceAuthority[a.subjectId])) ===
+                    revision.subjectId &&
+                  final.sourceAuthority[a.credentialId] === source.credentialId &&
+                  final.sourceAuthority[a.revision] === sourceCredentialRevision &&
+                  !a.isActiveStatus(final.sourceAuthority[a.status]) &&
+                  (yield* mapping.subjectId.toSubject(final.sourceIdentifier[i.subjectId])) ===
+                    revision.subjectId &&
+                  final.sourceIdentifier[i.bindingRevision] === sourceIdentifierRevision &&
+                  !i.isCurrent(final.sourceIdentifier) &&
+                  final.sourceCredential[c.credentialRevision] === sourceCredentialRevision &&
+                  !c.isActiveStatus(final.sourceCredential[c.status])
+                ))
                   return yield* invalidState();
               }
             }).pipe(

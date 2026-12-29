@@ -193,14 +193,6 @@ export const makeDrizzleSqlTables = (
             : sql`${sql.identifier(alias)}.${sql.identifier(column.name)}`;
         };
 
-        const selection = (key: string) => {
-          const column = getColumn(key);
-
-          return dialect.codecs === undefined
-            ? reference(key)
-            : dialect.codecs.apply(column, "cast", reference(key));
-        };
-
         return {
           keys: entries.map(([key]) => key),
           name: compile(
@@ -209,7 +201,7 @@ export const makeDrizzleSqlTables = (
           as: bind,
           column: (key) => compile(reference(key)),
           columnName: (key) => compile(sql`${sql.identifier(getColumn(key).name)}`),
-          selectedColumn: (key) => compile(sql`${selection(key)}`),
+          selectedColumn: (key) => compile(sql`${reference(key)}`),
           unencodedTextColumn: (key) => {
             const column = getColumn(key);
 
@@ -223,7 +215,7 @@ export const makeDrizzleSqlTables = (
               (dialect.codecs === undefined ||
                 (Predicate.hasProperty(dialect.codecs, "get") &&
                   typeof dialect.codecs.get === "function" &&
-                  (["cast", "normalize", "castParam", "normalizeParam"] as const).every(
+                  (["normalize", "castParam", "normalizeParam"] as const).every(
                     (kind) => dialect.codecs?.get(column, kind) === undefined,
                   )))
               ? { table, name: column.name }
@@ -234,7 +226,7 @@ export const makeDrizzleSqlTables = (
               sql.join(
                 projection(keys).map(
                   ([key]) =>
-                    sql`${selection(key)} as ${sql.identifier(nativeSqlAlias(prefix, ordinals.get(key)!))}`,
+                    sql`${reference(key)} as ${sql.identifier(nativeSqlAlias(prefix, ordinals.get(key)!))}`,
                 ),
                 sql`, `,
               ),

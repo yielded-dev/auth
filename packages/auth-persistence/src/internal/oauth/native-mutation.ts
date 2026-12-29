@@ -154,13 +154,11 @@ export const makeOAuthNativeMutation = Effect.fnUntraced(function* (
     const row = rows[0] === undefined ? undefined : ownership.decode(rows[0], "identity_");
 
     if (row !== undefined) {
-      if (
-        !(
-          row[o.provider] === identity.provider &&
-          row[o.issuer] === identity.issuer &&
-          row[o.externalSubject] === identity.subject
-        )
-      )
+      if (!(
+        row[o.provider] === identity.provider &&
+        row[o.issuer] === identity.issuer &&
+        row[o.externalSubject] === identity.subject
+      ))
         return yield* invalidState();
       if (!mapping.subjectId.equals(o.decodeSubjectId(row), nativeId)) return undefined;
       if (batch)
@@ -196,13 +194,11 @@ export const makeOAuthNativeMutation = Effect.fnUntraced(function* (
     if (!(raced.length === 1)) return yield* invalidState();
     const committed = ownership.decode(raced[0]!, "identity_");
 
-    if (
-      !(
-        committed[o.provider] === identity.provider &&
-        committed[o.issuer] === identity.issuer &&
-        committed[o.externalSubject] === identity.subject
-      )
-    )
+    if (!(
+      committed[o.provider] === identity.provider &&
+      committed[o.issuer] === identity.issuer &&
+      committed[o.externalSubject] === identity.subject
+    ))
       return yield* invalidState();
 
     return mapping.subjectId.equals(o.decodeSubjectId(committed), nativeId)

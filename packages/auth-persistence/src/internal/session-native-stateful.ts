@@ -220,13 +220,11 @@ export const makeNativeStatefulSessionServices = Effect.fnUntraced(function* <Cl
     const record = yield* records.decode(session.decode(rows[0], "session_"));
     const decoded = subject.decode(rows[0], "subject_", subjectKeys);
 
-    if (
-      !(
-        (joinedIds || record.subjectId === discoveredSubjectId) &&
-        (yield* mapping.subjectId.toSubject(decoded[owner.id])) === record.subjectId &&
-        owner.isActiveStatus(decoded[owner.status])
-      )
-    )
+    if (!(
+      (joinedIds || record.subjectId === discoveredSubjectId) &&
+      (yield* mapping.subjectId.toSubject(decoded[owner.id])) === record.subjectId &&
+      owner.isActiveStatus(decoded[owner.status])
+    ))
       return yield* invalidSessionState();
 
     return decoded[owner.securityRevision] === record.securityRevision ? record : undefined;
@@ -349,12 +347,10 @@ export const makeNativeStatefulSessionServices = Effect.fnUntraced(function* <Cl
                     return yield* invalidSessionState();
                   const authority = yield* state.read(record.subjectId);
 
-                  if (
-                    !(
-                      authority !== undefined &&
-                      sameSessionRevision(authority.revision, input.evidence.revision)
-                    )
-                  )
+                  if (!(
+                    authority !== undefined &&
+                    sameSessionRevision(authority.revision, input.evidence.revision)
+                  ))
                     return yield* invalidSessionState();
                   yield* sessionEvidenceDeadline(
                     input.evidence,
@@ -611,13 +607,11 @@ export const makeNativeStatefulSessionServices = Effect.fnUntraced(function* <Cl
                 const record = yield* records.decode(list.decode(row, "session_"));
                 const subject = st.decode(row, "subject_", subjectKeys);
 
-                if (
-                  !(
-                    record.subjectId === input.subjectId &&
-                    (yield* mapping.subjectId.toSubject(subject[owner.id])) === input.subjectId &&
-                    subject[owner.securityRevision] === record.securityRevision
-                  )
-                )
+                if (!(
+                  record.subjectId === input.subjectId &&
+                  (yield* mapping.subjectId.toSubject(subject[owner.id])) === input.subjectId &&
+                  subject[owner.securityRevision] === record.securityRevision
+                ))
                   return yield* invalidSessionState();
 
                 return yield* Schema.decodeEffect(Schema.toType(SessionMetadata))(record);

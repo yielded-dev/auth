@@ -307,13 +307,11 @@ export const makeOAuthNativeState = Effect.fnUntraced(function* (
       if (!(found.length === 1)) return yield* invalidState();
       const row = ownership.decode(found[0]!, "o_");
 
-      if (
-        !(
-          row[mapping.ownership.provider] === identity.provider &&
-          row[mapping.ownership.issuer] === identity.issuer &&
-          row[mapping.ownership.externalSubject] === identity.subject
-        )
-      )
+      if (!(
+        row[mapping.ownership.provider] === identity.provider &&
+        row[mapping.ownership.issuer] === identity.issuer &&
+        row[mapping.ownership.externalSubject] === identity.subject
+      ))
         return yield* invalidState();
       nativeId = mapping.ownership.decodeSubjectId(row);
     }
@@ -337,13 +335,11 @@ export const makeOAuthNativeState = Effect.fnUntraced(function* (
     const result = yield* decodeSnapshot(rows, moduleId, joinedIds ? undefined : nativeId);
 
     if (result !== undefined) {
-      if (
-        !(
-          result.identity.provider === identity.provider &&
-          result.identity.issuer === identity.issuer &&
-          result.identity.subject === identity.subject
-        )
-      )
+      if (!(
+        result.identity.provider === identity.provider &&
+        result.identity.issuer === identity.issuer &&
+        result.identity.subject === identity.subject
+      ))
         return yield* invalidState();
     }
 
