@@ -124,6 +124,8 @@ export const PasskeyProtocolLive = PasskeyServer.layer.pipe(Layer.provide(Passke
 Install `@yielded/auth-simplewebauthn` and its `@simplewebauthn/server` peer.
 Both the strategy and verifier require `PasskeyConfig`. Use your actual relying-party
 ID and exact allowed origins. Changing the RP ID can make existing passkeys unusable.
+An Android app's passkeys report the origin `android:apk-key-hash:<hash>`; add it to
+`origins` to accept them.
 
 ## Supply the services
 
