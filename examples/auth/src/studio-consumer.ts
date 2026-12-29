@@ -298,6 +298,7 @@ export const studioStorage = Layer.unwrap(
       moduleId: sessions.moduleId,
       clock: nativeCommon.clock,
       pending: pendingMapping,
+      session: sessionMapping,
     });
 
     const registration = yield* Native.makePasskeyRegistrationServices(Studio.registrationMapping);

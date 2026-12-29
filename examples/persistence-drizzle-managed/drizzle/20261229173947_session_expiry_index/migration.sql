@@ -1,0 +1,1 @@
+CREATE INDEX `customer_auth_sessions_index_1` ON `customer_auth_sessions` (`expires_at`,`digest`);

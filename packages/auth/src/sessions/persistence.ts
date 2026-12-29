@@ -147,8 +147,9 @@ export interface SignedSessionValidity {
   ) => Effect.Effect<PreparedCommit<A>, StaleAuthentication | SessionUnavailable>;
 }
 
-/** Bound to exactly one session module. Sweep expired Login/StepUp pending rows and
- * due assisted-session tombstones with one total limit. The owner samples its own
+/** Bound to one session module. Sweep expired Login/StepUp pending rows,
+ * expired stateful sessions from the module's mapped session table, and due
+ * assisted-session tombstones with one total limit. The owner samples its own
  * authoritative clock; hasMore means the limit was reached, not a counted remainder. */
 export interface SessionCleanup {
   readonly cleanup: (input: {

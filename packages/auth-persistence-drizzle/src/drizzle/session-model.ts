@@ -140,12 +140,14 @@ export type SessionCleanupMapping<
   Tombstone extends Table,
   NativeSubjectId,
   NativeSessionId,
+  Session extends Table = Table,
 > = ClockMapping<
   Shared.SessionCleanupMapping<
     DrizzleTableModel<Pending>,
     DrizzleTableModel<Tombstone>,
     NativeSubjectId,
     NativeSessionId,
-    SQL
+    SQL,
+    DrizzleTableModel<Session>
   >
 >;

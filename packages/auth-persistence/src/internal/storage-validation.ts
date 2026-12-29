@@ -376,35 +376,56 @@ export const validateStorage = (
   required: ReadonlyArray<ReadonlyArray<string>>,
 ) => validateStorageBatch(dialect, [{ table, required }]);
 
-/** Stronger than ordinary mapped uniqueness: a generated managed pending key
+const ValidatedCleanupTables = Schema.Array(Schema.Struct({ name: Schema.String }));
+
+/** Stronger than ordinary mapped uniqueness: generated managed cleanup keys
  * must probe exactly one physical row. Schema metadata is acquired with the
  * service graph; migrations require reacquisition, as for all storage checks.
  * Resolve each catalog/PRAGMA in the same schema: TEMP can reuse index names. */
-export const hasManagedSqliteCleanupKey = Effect.fnUntraced(function* (
-  table: PhysicalStorageTable,
-  key: string,
+export const managedSqliteCleanupKeys = Effect.fnUntraced(function* (
+  checks: ReadonlyArray<{
+    readonly handle: object;
+    readonly table: PhysicalStorageTable;
+    readonly key: string;
+  }>,
 ) {
-  if (table.schema !== undefined && table.schema !== "main") return false;
-  const column = table.columns[key];
+  const candidates = checks.flatMap(({ handle, table, key }) => {
+    if (table.schema !== undefined && table.schema !== "main") return [];
+    const column = table.columns[key];
 
-  if (column === undefined) return false;
+    return column === undefined ? [] : [{ handle, tableName: table.name, columnName: column.name }];
+  });
+
+  if (candidates.length === 0) return new Set<object>();
   const sql = (yield* SqlClient.SqlClient).withoutTransforms();
 
+  const requested = sql.join(
+    ", ",
+    false,
+  )(candidates.map(({ tableName, columnName }) => sql`(${tableName}, ${columnName})`));
+
   const rows = yield* sql`
-    select 1 as valid
-    from main.sqlite_schema s
-    where s.type = 'table' and s.name = ${table.name}
-      and instr(lower(s.sql), 'collate') = 0
+    with requested(table_name, column_name) as (values ${requested})
+    select s.name as name
+    from requested r
+    join main.sqlite_schema s on s.type = 'table' and s.name = r.table_name
+    where instr(lower(s.sql), 'collate') = 0
       and not exists(select 1 from main.sqlite_schema t where t.type = 'trigger' and t.tbl_name = s.name collate nocase)
       and not exists(select 1 from temp.sqlite_schema t
         where (t.type in ('table', 'view') and t.name = s.name collate nocase) or (t.type = 'trigger' and t.tbl_name = s.name collate nocase))
       and exists(select 1 from pragma_table_info(s.name, 'main') c
-        where c.name = ${column.name} and upper(c.type) = 'TEXT' and c."notnull" = 1)
+        where c.name = r.column_name and upper(c.type) = 'TEXT' and c."notnull" = 1)
       and exists(select 1 from pragma_index_list(s.name, 'main') i
         where i."unique" = 1 and i.partial = 0
           and (select count(*) from pragma_index_xinfo(i.name, 'main') x where x.key = 1) = 1
           and exists(select 1 from pragma_index_xinfo(i.name, 'main') x
-            where x.key = 1 and x.name = ${column.name} and x.coll = 'BINARY'))`;
+            where x.key = 1 and x.name = r.column_name and x.coll = 'BINARY'))`.pipe(
+    Effect.flatMap(Schema.decodeUnknownEffect(ValidatedCleanupTables)),
+  );
 
-  return rows.length === 1;
+  const valid = new Set(rows.map((row) => row.name));
+
+  return new Set(
+    candidates.flatMap(({ handle, tableName }) => (valid.has(tableName) ? [handle] : [])),
+  );
 });

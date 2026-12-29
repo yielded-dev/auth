@@ -16,8 +16,8 @@ export interface SqlCleanupTable {
   readonly keys: readonly [string, ...string[]];
   readonly due: Statement.Fragment;
   readonly order: ReadonlyArray<Statement.Fragment>;
-  /** Internal capability: managed SQLite pending rows with a stable built-in
-   * clock, globally unique non-null BINARY keys, and no table triggers. */
+  /** Internal capability: managed SQLite session and pending rows with a stable
+   * built-in clock, globally unique non-null BINARY keys, and no table triggers. */
   readonly selectedKeysOwnDeletion?: true;
 }
 

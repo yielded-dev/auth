@@ -261,15 +261,24 @@ export type SignedSessionValidityMapping<
   SignedSessionValidityTables<Tombstone, NativeSubjectId, NativeSessionId> &
   SessionExecution<Expression> & { readonly constraints: RequiredSignedValidityConstraints };
 
-/** Maintenance uses the same mapped rows and one total per-call deletion limit. */
+/** Maintenance uses the same mapped rows and one total per-call deletion limit.
+ * Pending and tombstone rows are scoped by moduleId; mapped stateful session
+ * tables have no module column, so session cleanup deletes any expired row in
+ * that table. */
 export type SessionCleanupMapping<
   Pending extends Table,
   Tombstone extends Table,
   NativeSubjectId,
   NativeSessionId,
   Expression extends SqlExpression = SqlExpression,
+  Session extends Table = Table,
 > = Pick<SessionExecution<Expression>, "moduleId" | "clock" | "d1"> & {
   readonly pending?: SessionPendingTables<Pending, NativeSubjectId>["pending"];
+  readonly session?: {
+    readonly table: Session["table"];
+    readonly digest: ColumnKey<Session>;
+    readonly expiresAt: ColumnKey<Session>;
+  };
   readonly tombstone?: SignedSessionValidityTables<
     Tombstone,
     NativeSubjectId,

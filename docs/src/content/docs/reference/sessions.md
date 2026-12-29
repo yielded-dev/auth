@@ -102,7 +102,8 @@ the source that admitted that action. Outside the invocation it inspects afresh.
 Public session results and cookie snapshots are not substitutes for this evidence.
 
 Provide the module's `SessionCleanup` service to use `sessions.cleanup({ limit })`.
-`limit` is 1–1,000 across expired pending proofs and due assisted revocation
-tombstones. The result is `{ removed, hasMore }`; `hasMore` means the limit was
-reached, so the next call can remove zero rows. Without maintenance support,
-cleanup fails with `SessionCapabilityUnsupported`.
+`limit` is 1–1,000 across expired pending proofs, expired stateful sessions in the
+mapped session table, and due assisted revocation tombstones. The result is
+`{ removed, hasMore }`; `hasMore` means the limit was reached, so the next call
+can remove zero rows. Without maintenance support, cleanup fails with
+`SessionCapabilityUnsupported`.
