@@ -6,7 +6,7 @@ import { it } from "@effect/vitest";
 import { Auth, Hooks, OAuth, Operations, Sessions } from "@yielded/auth";
 import type { PersistenceApi } from "@yielded/auth-persistence/Adapter";
 import { SubjectId, TokenDigest } from "@yielded/auth/Schema";
-import { getTableName, is, sql as drizzleSql, type SQL } from "drizzle-orm";
+import { getTableColumns, getTableName, is, sql as drizzleSql, type SQL } from "drizzle-orm";
 import * as Pg from "drizzle-orm/pg-core";
 import * as Sqlite from "drizzle-orm/sqlite-core";
 import * as Context from "effect/Context";
@@ -213,23 +213,48 @@ const establishSession = Effect.fnUntraced(function* (
   return yield* receipt.read;
 });
 
+const insertRow = Effect.fnUntraced(function* (
+  table: ManagedTable,
+  row: Readonly<Record<string, string | number | boolean>>,
+): Effect.fn.Return<void, SqlError.SqlError, SqlClient.SqlClient> {
+  const client = yield* SqlClient.SqlClient;
+  const columns = getTableColumns(table);
+
+  const values = Object.fromEntries(
+    Object.entries(row).map(([key, value]) => {
+      const column = columns[key];
+
+      if (column === undefined) throw new Error(`Missing managed column ${key}`);
+
+      return [column.name, column.mapToDriverValue(value)];
+    }),
+  );
+
+  yield* client`insert into ${client(getTableName(table))} ${client.insert(values)}`;
+});
+
 const insertPendingRow = Effect.fnUntraced(function* (
-  tableName: string,
+  table: ManagedTable,
   row: {
     readonly moduleId: string;
     readonly digest: string;
     readonly expiresAtMillis: number;
   },
 ) {
-  const sql = yield* SqlClient.SqlClient;
-
-  yield* sql`insert into ${sql(tableName)} (
-    module_id, kind, digest, version, flow_id, subject_id, binding_digest,
-    snapshot, expires_at, attempt_limit, failed_attempts, consumed
-  ) values (
-    ${row.moduleId}, 'Login', ${row.digest}, 'v1', ${`flow-${row.digest}`}, 'member-1',
-    ${`binding-${row.digest}`}, '{}', ${row.expiresAtMillis}, 5, 0, ${false}
-  )`;
+  yield* insertRow(table, {
+    moduleId: row.moduleId,
+    kind: "Login",
+    digest: row.digest,
+    version: "v1",
+    flowId: `flow-${row.digest}`,
+    subjectId: "member-1",
+    bindingDigest: `binding-${row.digest}`,
+    snapshot: "{}",
+    expiresAt: row.expiresAtMillis,
+    attemptLimit: 5,
+    failedAttempts: 0,
+    consumed: false,
+  });
 });
 
 // https://github.com/yielded-dev/auth/issues/353: sessions.cleanup must delete
@@ -273,12 +298,18 @@ it.live.each(["sqlite", "d1", "pglite"] as const)(
         Effect.provide(context),
       );
 
-      const credentialsTable = getTableName(config.schema.credentials);
       const sessionsTable = getTableName(config.schema.sessions);
       const pendingTable = getTableName(config.schema.pending);
 
-      yield* sql`insert into cleanup_members (id, active, revision) values ('member-1', ${true}, 'rev-1')`;
-      yield* sql`insert into ${sql(credentialsTable)} (credential_id, subject_id, revision, active) values ('cred-1', 'member-1', 'cred-v1', ${true})`;
+      yield* insertRow(config.subjects, { id: "member-1", active: true, revision: "rev-1" }).pipe(
+        Effect.provide(context),
+      );
+      yield* insertRow(config.schema.credentials, {
+        credentialId: "cred-1",
+        subjectId: "member-1",
+        revision: "cred-v1",
+        active: true,
+      }).pipe(Effect.provide(context));
 
       const stateful = Context.get(context, CleanupApp.sessions.StatefulSessionPersistence);
       const authority = Context.get(context, Sessions.AuthenticationAuthority);
@@ -324,17 +355,17 @@ it.live.each(["sqlite", "d1", "pglite"] as const)(
       yield* sql`update ${sql(sessionsTable)} set expires_at = ${nowMillis - 20_000}, absolute_expires_at = ${nowMillis - 10_000} where digest = ${expiredDigest}`;
       yield* sql`update ${sql(sessionsTable)} set expires_at = ${nowMillis - 5_000} where digest = ${idleExpiredDigest}`;
 
-      yield* insertPendingRow(pendingTable, {
+      yield* insertPendingRow(config.schema.pending, {
         moduleId: CleanupApp.sessions.moduleId,
         digest: "pending-expired-own",
         expiresAtMillis: nowMillis - 30_000,
       }).pipe(Effect.provide(context));
-      yield* insertPendingRow(pendingTable, {
+      yield* insertPendingRow(config.schema.pending, {
         moduleId: "other/module",
         digest: "pending-expired-other",
         expiresAtMillis: nowMillis - 30_000,
       }).pipe(Effect.provide(context));
-      yield* insertPendingRow(pendingTable, {
+      yield* insertPendingRow(config.schema.pending, {
         moduleId: CleanupApp.sessions.moduleId,
         digest: "pending-live-own",
         expiresAtMillis: nowMillis + 60_000,
