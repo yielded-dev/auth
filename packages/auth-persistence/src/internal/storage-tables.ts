@@ -226,7 +226,10 @@ export const storageTables = {
       record: text,
     },
     [["sessionId"], ["digest"]],
-    [["subjectId", "securityRevision", "sessionId"]],
+    [
+      ["subjectId", "securityRevision", "sessionId"],
+      ["expiresAt", "digest"],
+    ],
   ),
   pending: spec(
     {

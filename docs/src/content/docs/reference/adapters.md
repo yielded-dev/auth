@@ -377,7 +377,9 @@ constant policy.
 
 `SessionPendingTables` maps `Login` and `StepUp` storage; the Login codec must
 preserve application claims. `SessionCleanup` shares one deletion limit across
-expired pending proofs and due revocation tombstones. See
+expired pending proofs, expired stateful sessions in the mapped session table,
+and due revocation tombstones. Stateful session tables have no module column, so
+cleanup deletes any expired row in the mapped table. See
 [session maintenance](./sessions#custom-composition).
 
 Provide the same `Operations.AuthenticationClock` Layer to Auth and independently

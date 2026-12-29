@@ -718,8 +718,8 @@ export const makeSessionTarget = <DatabaseId, D extends NativeDriverDatabase>(
         })),
       ),
     makeSessionCleanupServices: Effect.fnUntraced(
-      function* <P extends Table, T extends Table, N, NS>(
-        mapping: SessionCleanupMapping<P, T, N, NS>,
+      function* <P extends Table, T extends Table, N, NS, S extends Table = Table>(
+        mapping: SessionCleanupMapping<P, T, N, NS, S>,
       ) {
         const target = yield* nativeTarget(configuration);
 
