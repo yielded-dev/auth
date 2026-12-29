@@ -79,7 +79,7 @@ import {
 } from "./storage-tables";
 import {
   validateStorageBatch,
-  hasManagedSqliteCleanupKey,
+  managedSqliteCleanupKeys,
   withStorageValidation,
   type StorageValidation,
 } from "./storage-validation";
@@ -421,22 +421,30 @@ export const createPersistence = <T extends object, R, Database extends object =
           const managedCleanup = managedCleanupTables.get(storage);
           const pendingTable = pendingMapping.pending.table;
           const sessionTable = sessionMapping?.session.table;
-          const boundedTables = new Set<object>();
 
-          if (
-            dialect === "sqlite" &&
-            managedCleanup?.pending === pendingTable &&
-            (yield* hasManagedSqliteCleanupKey(backend.describe(pendingTable as T), "digest"))
-          )
-            boundedTables.add(pendingTable);
-
-          if (
-            dialect === "sqlite" &&
-            sessionTable !== undefined &&
-            managedCleanup?.sessions === sessionTable &&
-            (yield* hasManagedSqliteCleanupKey(backend.describe(sessionTable as T), "digest"))
-          )
-            boundedTables.add(sessionTable);
+          const boundedTables =
+            dialect === "sqlite"
+              ? yield* managedSqliteCleanupKeys([
+                  ...(managedCleanup?.pending === pendingTable
+                    ? [
+                        {
+                          handle: pendingTable,
+                          table: backend.describe(pendingTable as T),
+                          key: "digest",
+                        },
+                      ]
+                    : []),
+                  ...(sessionTable !== undefined && managedCleanup?.sessions === sessionTable
+                    ? [
+                        {
+                          handle: sessionTable,
+                          table: backend.describe(sessionTable as T),
+                          key: "digest",
+                        },
+                      ]
+                    : []),
+                ])
+              : new Set<object>();
 
           const { sessionCleanup } = yield* makeNativeSessionCleanupServices(
             nativeTables,
