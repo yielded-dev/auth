@@ -414,7 +414,7 @@ it.effect(
                 }),
               );
 
-              expect(json.result.content[0].text).toBe(JSON.stringify(user));
+              expect(json.result.content[0].text).toBe(user);
             }
           }),
         ({ dispose }) => Effect.promise(dispose),
