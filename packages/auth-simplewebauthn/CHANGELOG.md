@@ -1,5 +1,13 @@
 # @yielded/auth-simplewebauthn
 
+## 0.1.0-beta.53
+
+### Patch Changes
+
+- [#333](https://github.com/yielded-dev/auth/pull/333) [`a6b3e74`](https://github.com/yielded-dev/auth/commit/a6b3e74d60e257c4f989f503072b5645d4109c3d) Thanks [@artile](https://github.com/artile)! - Accept Android app passkey origins of the form `android:apk-key-hash:<hash>` in passkey profiles.
+- Updated dependencies [[`03ff934`](https://github.com/yielded-dev/auth/commit/03ff9346812d25d3f45fbe95965cd559f3ae6211), [`a6b3e74`](https://github.com/yielded-dev/auth/commit/a6b3e74d60e257c4f989f503072b5645d4109c3d)]:
+  - @yielded/auth@0.1.0-beta.53
+
 ## 0.1.0-beta.52
 
 ### Patch Changes
