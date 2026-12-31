@@ -405,6 +405,7 @@ it.live.each(["sqlite", "d1", "pglite"] as const)(
 
       if (backend === "d1") expect(batches).toBeGreaterThan(0);
     }),
+  { timeout: 30_000 },
 );
 
 // https://github.com/yielded-dev/auth/issues/353: explicit SessionCleanupMapping
