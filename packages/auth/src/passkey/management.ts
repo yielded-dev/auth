@@ -314,6 +314,10 @@ export const makePasskeyManagement = <
                 revision: fixedCapture.revision,
                 userHandle,
                 name: input.name,
+                ...(fixedCapture.userName === undefined ? {} : { userName: fixedCapture.userName }),
+                ...(fixedCapture.userDisplayName === undefined
+                  ? {}
+                  : { userDisplayName: fixedCapture.userDisplayName }),
                 authorization,
               },
               fixedCapture.credentials,

@@ -71,6 +71,10 @@ export interface PasskeySubjectReadTable<
     row: T["select"],
   ) => Effect.Effect<AuthenticationRequirement, PersistenceMappingError>;
   readonly decodeId: (row: Readonly<Partial<T["select"]>>) => N;
+  /** Optional WebAuthn user entity metadata for passkey enrollment (e.g. account email and display name). */
+  readonly decodeUser?: (
+    row: T["select"],
+  ) => { readonly name: string; readonly displayName?: string } | undefined;
   readonly isActiveStatus: (value: unknown) => boolean;
   readonly activeCondition: Expression;
 }

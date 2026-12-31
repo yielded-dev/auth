@@ -362,10 +362,17 @@ const makePasskeyNativeCredentialService = (
             if (decoded !== undefined) values.set(decoded.credentialId, decoded);
           }
           const userHandle = values.values().next().value?.userHandle;
+          const user = read.subject.decodeUser?.(subjectRow);
 
           return M.snapshotPasskeySync(M.PasskeyEnrollmentSnapshot, {
             revision,
             ...(userHandle === undefined ? {} : { userHandle }),
+            ...(user === undefined
+              ? {}
+              : {
+                  userName: user.name,
+                  ...(user.displayName === undefined ? {} : { userDisplayName: user.displayName }),
+                }),
             credentials: [...values.values()].map((value) => ({
               type: "public-key" as const,
               id: value.protocolCredentialId,

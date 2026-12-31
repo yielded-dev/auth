@@ -92,6 +92,7 @@ const mappings = Effect.fnUntraced(function* (
       securityRevision: s.securityRevision,
       decodeId: (row) => row[s.id],
       decodeRequirement: s.requirements,
+      ...(s.passkeyUser === undefined ? {} : { decodeUser: s.passkeyUser }),
       isActiveStatus: (value) => Object.is(value, s.activeValue),
       activeCondition: sql`${subject.column(s.status)} = ${subject.value(s.status, s.activeValue)}`,
     },

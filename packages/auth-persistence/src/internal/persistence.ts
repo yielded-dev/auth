@@ -299,6 +299,7 @@ export const createPersistence = <T extends object, R, Database extends object =
         activeValue: subject.activeValue,
         requirements: subject.requirements,
         actionRequirements: subject.actionRequirements ?? subject.requirements,
+        ...(subject.passkeyUser === undefined ? {} : { passkeyUser: subject.passkeyUser }),
         toSubject: (id) =>
           Schema.decodeUnknownEffect(subject.idCodec)(id).pipe(
             Effect.catchCause((cause) => Effect.failCause(Cause.map(cause, mappingError))),
