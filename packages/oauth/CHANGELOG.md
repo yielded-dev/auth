@@ -1,5 +1,9 @@
 # @yielded/oauth
 
+## 0.1.0-beta.53
+
+No changes in this release.
+
 ## 0.1.0-beta.52
 
 No changes in this release.
