@@ -37,6 +37,10 @@ export const storage = Persistence.managed({
             ? sessionRequirement
             : requirement,
       ),
+    passkeyUser: (row) =>
+      typeof row.displayName === "string"
+        ? { name: row.displayName, displayName: row.displayName }
+        : undefined,
   },
   prefix: "customer_auth",
 });

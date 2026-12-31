@@ -189,7 +189,13 @@ const program = Effect.gen(function* () {
         name: "My passkey",
       };
 
-      yield* call.enrollPasskey(enrollment);
+      const started = yield* call.enrollPasskey(enrollment);
+
+      // 2ff581d reused the credential label as WebAuthn user.name/displayName.
+      assert(
+        started.options.user.name === "Ada" && started.options.user.displayName === "Ada",
+        "Passkey enrollment did not use subject user metadata",
+      );
       yield* sql(
         Effect.gen(function* () {
           const db = yield* SqlClient.SqlClient;

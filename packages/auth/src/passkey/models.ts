@@ -195,6 +195,10 @@ export type PasskeyTarget = typeof PasskeyTarget.Type;
 export const PasskeyEnrollmentSnapshot = Schema.Struct({
   revision: PasskeyRevision,
   userHandle: Schema.optionalKey(PasskeyUserHandle),
+  /** WebAuthn user.name (account identifier such as email), distinct from the passkey label. */
+  userName: Schema.optionalKey(PasskeyLabel),
+  /** WebAuthn user.displayName (account display name), distinct from the passkey label. */
+  userDisplayName: Schema.optionalKey(PasskeyLabel),
   credentials: Schema.Array(PasskeyDescriptor).check(Schema.isMaxLength(64)),
 });
 
@@ -231,6 +235,8 @@ export const PasskeyContext = Schema.Union([
     revision: PasskeyRevision,
     userHandle: PasskeyUserHandle,
     name: PasskeyLabel,
+    userName: Schema.optionalKey(PasskeyLabel),
+    userDisplayName: Schema.optionalKey(PasskeyLabel),
     authorization: PasskeyActionAuthorization,
   }),
   Schema.TaggedStruct("Pending", { target: PasskeyTarget }),

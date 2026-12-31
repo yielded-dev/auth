@@ -456,6 +456,14 @@ export const makePasskeyCeremony = <const Id extends string, const Purpose exten
       );
       const { ceremony, commands } = yield* newCeremony(input, context, excluded);
 
+      const userName =
+        context._tag === "Registration" ? context.name : (context.userName ?? context.name);
+
+      const userDisplayName =
+        context._tag === "Registration"
+          ? context.displayName
+          : (context.userDisplayName ?? userName);
+
       const options = yield* snapshotPasskey(
         PasskeyRegistrationOptions,
         yield* protocol
@@ -464,8 +472,8 @@ export const makePasskeyCeremony = <const Id extends string, const Purpose exten
             challenge: ceremony.challenge,
             timeoutMillis: ceremony.expiresAtMillis - ceremony.issuedAtMillis,
             userHandle: context.userHandle,
-            name: context.name,
-            displayName: context._tag === "Registration" ? context.displayName : context.name,
+            name: userName,
+            displayName: userDisplayName,
             excludedCredentials: excluded,
           })
           .pipe(
@@ -480,9 +488,8 @@ export const makePasskeyCeremony = <const Id extends string, const Purpose exten
         options.rp.id !== ceremony.profile.rpId ||
         options.rp.name !== ceremony.profile.rpName ||
         options.user.id !== context.userHandle ||
-        options.user.name !== context.name ||
-        options.user.displayName !==
-          (context._tag === "Registration" ? context.displayName : context.name) ||
+        options.user.name !== userName ||
+        options.user.displayName !== userDisplayName ||
         options.attestation !== "none" ||
         options.timeout <= 0 ||
         options.timeout > ceremony.expiresAtMillis - ceremony.issuedAtMillis ||

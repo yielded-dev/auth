@@ -279,6 +279,10 @@ export interface SubjectOptions<T extends object, NativeId> {
       | PasskeyActionChallenge["action"]
       | PhoneActionChallenge["action"],
   ) => Effect.Effect<AuthenticationRequirement, PersistenceMappingError>;
+  /** Optional WebAuthn user entity metadata for passkey enrollment (e.g. account email and display name). */
+  readonly passkeyUser?: (
+    row: Readonly<Record<string, unknown>>,
+  ) => { readonly name: string; readonly displayName?: string } | undefined;
 }
 
 /** Codecs at the application-owned subject and timestamp boundary. */
@@ -290,6 +294,7 @@ export interface SubjectMapping {
   readonly activeValue: unknown;
   readonly requirements: SubjectOptions<object, unknown>["requirements"];
   readonly actionRequirements: NonNullable<SubjectOptions<object, unknown>["actionRequirements"]>;
+  readonly passkeyUser?: SubjectOptions<object, unknown>["passkeyUser"];
   readonly toSubject: (value: unknown) => Effect.Effect<SubjectId, PersistenceMappingError>;
   readonly toNative: (value: SubjectId) => Effect.Effect<unknown, PersistenceMappingError>;
   readonly toSubjectSync: (value: unknown) => SubjectId;
