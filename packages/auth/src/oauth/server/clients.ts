@@ -488,7 +488,9 @@ export const makeClients = Effect.fnUntraced(function* (
         Effect.failCause(
           Cause.map(cause, (error) =>
             error._tag === "JoseError" &&
-            (error.reason._tag === "InvalidKey" || error.reason._tag === "KeySetUnavailable")
+            (error.reason._tag === "InvalidKey" ||
+              error.reason._tag === "KeySetUnavailable" ||
+              error.reason._tag === "CryptoFailed")
               ? Unavailable.make({})
               : reject("invalid_client"),
           ),

@@ -705,6 +705,7 @@ const mapJwsError = (error: JoseError.JoseError): OAuthError.OAuthError => {
     case "KeyNotFound":
     case "AmbiguousKey":
     case "InvalidKey":
+    case "CryptoFailed":
     case "ClaimValidationFailed":
       return tokenFailed("key", error);
     case "SignatureVerificationFailed":
@@ -733,6 +734,7 @@ const guardKeySet = (jwks: Jwks.Jwks["Service"]): Jwks.Jwks["Service"] =>
                 case "AlgorithmNotAllowed":
                 case "SignatureVerificationFailed":
                 case "DecryptionFailed":
+                case "CryptoFailed":
                 case "ClaimValidationFailed":
                   return new JoseError.JoseError({
                     reason: new JoseError.InvalidKey({
