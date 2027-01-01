@@ -198,36 +198,31 @@ export const makeNativeTotpServices = Effect.fnUntraced(function* (
       ),
     };
 
-    if (
-      !(mapping.subjectIds.toSubject(subjectRow[s.id]) === subjectId && Number.isSafeInteger(now))
-    )
+    if (!(
+      mapping.subjectIds.toSubject(subjectRow[s.id]) === subjectId && Number.isSafeInteger(now)
+    ))
       return yield* invalidState();
 
     const record =
       factorRow === undefined ? null : yield* Schema.decodeUnknownEffect(codec)(factorRow[f.state]);
 
-    if (
-      !(
-        record === null ||
-        (record.moduleId === mapping.moduleId &&
-          record.subjectId === subjectId &&
-          record.version === factorRow?.[f.version] &&
-          (record.secret === null || record.secret.revision === record.revision) &&
-          (record.pending === null || record.pending.secret.revision === record.pending.revision))
-      )
-    )
+    if (!(
+      record === null ||
+      (record.moduleId === mapping.moduleId &&
+        record.subjectId === subjectId &&
+        record.version === factorRow?.[f.version] &&
+        (record.secret === null || record.secret.revision === record.revision) &&
+        (record.pending === null || record.pending.secret.revision === record.pending.revision))
+    ))
       return yield* invalidState();
 
-    if (
-      !(
-        record === null ||
-        record.secret === null ||
-        ordered.credentials.some(
-          (entry) =>
-            entry.credentialId === record.credentialId && entry.revision === record.revision,
-        )
+    if (!(
+      record === null ||
+      record.secret === null ||
+      ordered.credentials.some(
+        (entry) => entry.credentialId === record.credentialId && entry.revision === record.revision,
       )
-    )
+    ))
       return yield* invalidState();
 
     const snapshot = yield* Schema.decodeEffect(Schema.toType(TotpSnapshot))({
@@ -240,17 +235,15 @@ export const makeNativeTotpServices = Effect.fnUntraced(function* (
   });
 
   const mutate = Effect.fnUntraced(function* (input: TotpMutation) {
-    if (
-      !(
-        input.moduleId === mapping.moduleId &&
-        (yield* Schema.encodeEffect(Schema.fromJsonString(TotpPolicy))(input.policy).pipe(
+    if (!(
+      input.moduleId === mapping.moduleId &&
+      (yield* Schema.encodeEffect(Schema.fromJsonString(TotpPolicy))(input.policy).pipe(
+        Effect.orDie,
+      )) ===
+        (yield* Schema.encodeEffect(Schema.fromJsonString(TotpPolicy))(mapping.policy).pipe(
           Effect.orDie,
-        )) ===
-          (yield* Schema.encodeEffect(Schema.fromJsonString(TotpPolicy))(mapping.policy).pipe(
-            Effect.orDie,
-          ))
-      )
-    )
+        ))
+    ))
       return yield* invalidState();
     const captured = yield* capture(input.subjectId, true);
 
@@ -348,16 +341,14 @@ export const makeNativeTotpServices = Effect.fnUntraced(function* (
       ) {
         const factors = new Set(evidence.proofs.flatMap((p) => p.factors));
 
-        if (
-          !(
-            evidence.proofs.some(
-              (p) => p.userVerified && p.phishingResistant && p.factors.includes("possession"),
-            ) ||
-            (factors.has("knowledge") &&
-              factors.has("possession") &&
-              new Set(evidence.proofs.map((p) => p.credentialId)).size >= 2)
-          )
-        )
+        if (!(
+          evidence.proofs.some(
+            (p) => p.userVerified && p.phishingResistant && p.factors.includes("possession"),
+          ) ||
+          (factors.has("knowledge") &&
+            factors.has("possession") &&
+            new Set(evidence.proofs.map((p) => p.credentialId)).size >= 2)
+        ))
           return reject;
       }
     }

@@ -130,13 +130,11 @@ export const makeNativePasswordRegistrationStore = Effect.fnUntraced(function* (
     const authorityCondition = sql`exists(select 1 from ${authority.name} where ${owner(authority, a.subjectId, nativeId)} and ${exact(authority, a.credentialId, input.credentialId)} and ${exact(authority, a.revision, input.credentialRevision)} ${a.status === undefined ? sql`` : sql`and ${authority.column(a.status)} = ${authority.value(a.status, a.d1ActiveStatusValue)}`})`;
 
     if (batch) {
-      if (
-        !(
-          i.d1CurrentCondition !== undefined &&
-          s.d1ActiveStatusValue !== undefined &&
-          (a.status === undefined || a.d1ActiveStatusValue !== undefined)
-        )
-      )
+      if (!(
+        i.d1CurrentCondition !== undefined &&
+        s.d1ActiveStatusValue !== undefined &&
+        (a.status === undefined || a.d1ActiveStatusValue !== undefined)
+      ))
         return yield* invalidState();
       yield* registerSqlBatchPostcondition({
         name: "password-registration-authority",
@@ -162,13 +160,11 @@ export const makeNativePasswordRegistrationStore = Effect.fnUntraced(function* (
           const subjectRow = subject.decode(rows[0]!, "registration_subject_");
           const factorRow = authority.decode(rows[0]!, "registration_factor_");
 
-          if (
-            !(
-              i.isCurrent(identifier.decode(rows[0]!, "registration_identifier_")) &&
-              s.isActiveStatus(subjectRow[s.status]) &&
-              (a.status === undefined || a.isActiveStatus?.(factorRow[a.status]) === true)
-            )
-          )
+          if (!(
+            i.isCurrent(identifier.decode(rows[0]!, "registration_identifier_")) &&
+            s.isActiveStatus(subjectRow[s.status]) &&
+            (a.status === undefined || a.isActiveStatus?.(factorRow[a.status]) === true)
+          ))
             return yield* invalidState();
         }).pipe(
           Effect.catchCause((cause) =>

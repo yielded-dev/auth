@@ -207,29 +207,27 @@ export const makeOAuthNativeFlow = Effect.fnUntraced(function* <Flow extends OAu
     const value = persisted.decode(encoded);
     const context = value.context;
 
-    if (
-      !(
-        context.moduleId === input.moduleId &&
-        context.flowId === input.flowId &&
-        context.generation === input.generation &&
-        context.provider === input.provider &&
-        context.callbackId === input.callbackId &&
-        context.stateDigest === input.stateDigest &&
-        context.requestBindingVerifier === input.requestBindingVerifier &&
-        context.requestBindingExpiresAtMillis === input.requestBindingExpiresAtMillis &&
-        context.issuedAtMillis === mapping.clock.decodeInstant(row[f.issuedAt]) &&
-        context.expiresAtMillis === mapping.clock.decodeInstant(row[f.expiresAt]) &&
-        subjectId(value) === input.subjectId &&
-        context.responseMode === input.responseMode &&
-        row[f.responseMode] === (input.responseMode ?? null) &&
-        (input.responseMode === undefined
-          ? context.redirectUri === undefined
-          : context.redirectUri !== undefined) &&
-        (input.responseIssuer === undefined
-          ? context.responseIssuerMode === "unsupported"
-          : context.responseIssuerMode === "required" && context.issuer === input.responseIssuer)
-      )
-    )
+    if (!(
+      context.moduleId === input.moduleId &&
+      context.flowId === input.flowId &&
+      context.generation === input.generation &&
+      context.provider === input.provider &&
+      context.callbackId === input.callbackId &&
+      context.stateDigest === input.stateDigest &&
+      context.requestBindingVerifier === input.requestBindingVerifier &&
+      context.requestBindingExpiresAtMillis === input.requestBindingExpiresAtMillis &&
+      context.issuedAtMillis === mapping.clock.decodeInstant(row[f.issuedAt]) &&
+      context.expiresAtMillis === mapping.clock.decodeInstant(row[f.expiresAt]) &&
+      subjectId(value) === input.subjectId &&
+      context.responseMode === input.responseMode &&
+      row[f.responseMode] === (input.responseMode ?? null) &&
+      (input.responseMode === undefined
+        ? context.redirectUri === undefined
+        : context.redirectUri !== undefined) &&
+      (input.responseIssuer === undefined
+        ? context.responseIssuerMode === "unsupported"
+        : context.responseIssuerMode === "required" && context.issuer === input.responseIssuer)
+    ))
       return yield* invalidState();
 
     if (mysql) {

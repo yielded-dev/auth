@@ -255,12 +255,10 @@ export const makePasskeyNativeReadState = Effect.fnUntraced(function* (
       if (found.length !== 1) return undefined;
       const row = credential.decode(found[0]!, "c_");
 
-      if (
-        !(
-          row[read.credential.rpId] === rpId &&
-          row[read.credential.protocolCredentialId] === protocolCredentialId
-        )
-      )
+      if (!(
+        row[read.credential.rpId] === rpId &&
+        row[read.credential.protocolCredentialId] === protocolCredentialId
+      ))
         return yield* invalidState();
       nativeId = read.credential.decodeSubjectId(row);
     }
@@ -286,13 +284,11 @@ export const makePasskeyNativeReadState = Effect.fnUntraced(function* (
     const subjectRow = s.decode(rows[0]!, "s_");
     const owner = read.credential.decodeSubjectId(row);
 
-    if (
-      !(
-        (joinedIds || sameId(owner, nativeId)) &&
-        row[read.credential.rpId] === rpId &&
-        row[read.credential.protocolCredentialId] === protocolCredentialId
-      )
-    )
+    if (!(
+      (joinedIds || sameId(owner, nativeId)) &&
+      row[read.credential.rpId] === rpId &&
+      row[read.credential.protocolCredentialId] === protocolCredentialId
+    ))
       return yield* invalidState();
     if (
       !rows.every((selected) => {

@@ -22,7 +22,7 @@ export const literalScopes = Effect.suspend(() => {
   // @ts-expect-error A plain string is not a branded scope.
   const unbranded: typeof read = "documents:read";
 
-  void unbranded;
+  unbranded;
 
   const resource = OAuthServer.make("typed-resource", {
     scopes,
@@ -194,9 +194,9 @@ export const httpApiScopes = Effect.suspend(() => {
   // @ts-expect-error No access can satisfy an empty anyOf.
   HttpApiGroup.make("empty").annotate(OAuthScope.Required, { anyOf: [] });
   // @ts-expect-error Literal checks are available with satisfies.
-  void ({ allOf: [OAuthScope.make("documents:raed")] } satisfies OAuthScope.Requirement<
+  ({ allOf: [OAuthScope.make("documents:raed")] }) satisfies OAuthScope.Requirement<
     typeof read | typeof write
-  >);
+  >;
 
   const Api = HttpApi.make("typed-api").add(
     HttpApiGroup.make("documents")

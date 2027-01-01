@@ -320,13 +320,11 @@ export const makeNativeOAuthAccountsServices = Effect.fnUntraced(function* (
             if (!(rows.length === 1)) return yield* invalidState();
             const row = credential.decode(rows[0]!, "login_");
 
-            if (
-              !(
-                mapping.subjectId.equals(row[c.subjectId], current.nativeId) &&
-                row[c.moduleId] === context.moduleId &&
-                c.isActiveStatus(row[c.status])
-              )
-            )
+            if (!(
+              mapping.subjectId.equals(row[c.subjectId], current.nativeId) &&
+              row[c.moduleId] === context.moduleId &&
+              c.isActiveStatus(row[c.status])
+            ))
               return yield* invalidState();
             credentialId = yield* Schema.decodeUnknownEffect(
               M.OAuthCredentialSnapshot.fields.credentialId,
@@ -389,18 +387,16 @@ export const makeNativeOAuthAccountsServices = Effect.fnUntraced(function* (
             original.invalidation,
           );
 
-          if (
-            !(
-              invalidation.trigger === "credential-change" &&
-              invalidation.oldAuthenticationEvidence === "rejected" &&
-              (mapping.sessionInvalidation === "same-authority-immediate"
-                ? (invalidation.existingSessions === "immediate" &&
-                    invalidation.maximumExposureMillis === 0) ||
-                  (invalidation.existingSessions === "cache-expiry" &&
-                    invalidation.maximumExposureMillis > 0)
-                : invalidation.existingSessions === "original-absolute-expiry")
-            )
-          )
+          if (!(
+            invalidation.trigger === "credential-change" &&
+            invalidation.oldAuthenticationEvidence === "rejected" &&
+            (mapping.sessionInvalidation === "same-authority-immediate"
+              ? (invalidation.existingSessions === "immediate" &&
+                  invalidation.maximumExposureMillis === 0) ||
+                (invalidation.existingSessions === "cache-expiry" &&
+                  invalidation.maximumExposureMillis > 0)
+              : invalidation.existingSessions === "original-absolute-expiry")
+          ))
             return yield* invalidState();
 
           const current = yield* mutation.capture(captured.revision.subjectId, batch === undefined);

@@ -92,16 +92,14 @@ const makeIntent = Effect.fnUntraced(function* (
     const context = value.context;
     const identityKey = yield* oauthIdentityKey(value.identity);
 
-    if (
-      !(
-        row[i.moduleId] === context.moduleId &&
-        row[i.reference] === value.reference &&
-        row[i.flowId] === context.flowId &&
-        row[i.identityKey] === identityKey &&
-        mapping.clock.decodeInstant(row[i.expiresAt]) === value.expiresAtMillis &&
-        mapping.clock.decodeInstant(row[i.retentionUntil]) === value.retentionUntilMillis
-      )
-    )
+    if (!(
+      row[i.moduleId] === context.moduleId &&
+      row[i.reference] === value.reference &&
+      row[i.flowId] === context.flowId &&
+      row[i.identityKey] === identityKey &&
+      mapping.clock.decodeInstant(row[i.expiresAt]) === value.expiresAtMillis &&
+      mapping.clock.decodeInstant(row[i.retentionUntil]) === value.retentionUntilMillis
+    ))
       return yield* invalidState();
     const engineNow = yield* Schema.decodeEffect(Schema.Int)(Number(rows[0].engine_now));
 

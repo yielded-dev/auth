@@ -131,12 +131,10 @@ export const makeNativeSignedSessionValidityServices = Effect.fnUntraced(functio
             if (rows[0] === undefined) return false;
             const decoded = subject.decode(rows[0], "subject_");
 
-            if (
-              !(
-                (yield* mapping.subjectId.toSubject(decoded[s.id])) === record.subjectId &&
-                s.isActiveStatus(decoded[s.status])
-              )
-            )
+            if (!(
+              (yield* mapping.subjectId.toSubject(decoded[s.id])) === record.subjectId &&
+              s.isActiveStatus(decoded[s.status])
+            ))
               return yield* invalidSessionState();
 
             return true;

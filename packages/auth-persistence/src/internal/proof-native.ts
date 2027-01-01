@@ -154,14 +154,12 @@ export const makeNativeProofStore = Effect.fnUntraced(function* (
     if (!input.eligible) return { _tag: "Suppressed" };
     const record = yield* Schema.decodeEffect(P.ProofIssueRecord)(input.record);
 
-    if (
-      !(
-        Number.isSafeInteger(input.lifetimeMillis) &&
-        input.lifetimeMillis > 0 &&
-        Number.isSafeInteger(input.resendCooldownMillis) &&
-        input.resendCooldownMillis >= 0
-      )
-    )
+    if (!(
+      Number.isSafeInteger(input.lifetimeMillis) &&
+      input.lifetimeMillis > 0 &&
+      Number.isSafeInteger(input.resendCooldownMillis) &&
+      input.resendCooldownMillis >= 0
+    ))
       return yield* invalidState();
     const key = yield* series(record);
     const binding = bindingJson(record.binding);

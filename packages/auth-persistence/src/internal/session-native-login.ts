@@ -84,17 +84,15 @@ export const makeNativePendingAuthenticationServices = Effect.fnUntraced(functio
   const verifyPayload = Effect.fnUntraced(function* (stored: StoredSessionPending) {
     const record = yield* mapping.login.decode(stored.snapshot);
 
-    if (
-      !(
-        record.digest === stored.digest &&
-        record.version === stored.version &&
-        record.evidence.flowId === stored.flowId &&
-        record.evidence.bindingDigest === stored.bindingDigest &&
-        record.evidence.revision.subjectId === stored.subjectId &&
-        DateTime.toEpochMillis(record.expiresAt) === stored.expiresAtMillis &&
-        record.attemptLimit === stored.attemptLimit
-      )
-    )
+    if (!(
+      record.digest === stored.digest &&
+      record.version === stored.version &&
+      record.evidence.flowId === stored.flowId &&
+      record.evidence.bindingDigest === stored.bindingDigest &&
+      record.evidence.revision.subjectId === stored.subjectId &&
+      DateTime.toEpochMillis(record.expiresAt) === stored.expiresAtMillis &&
+      record.attemptLimit === stored.attemptLimit
+    ))
       return yield* invalidSessionState();
 
     return record;

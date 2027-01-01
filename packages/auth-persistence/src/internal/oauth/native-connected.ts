@@ -474,12 +474,10 @@ export const makeNativeOAuthConnectedServices = Effect.fnUntraced(function* (
 
             const encoded = storage(M.OAuthConnectedRevocationJob).encode(retained);
 
-            if (
-              !(
-                Number.isSafeInteger(mapping.revocation.retentionMillis) &&
-                mapping.revocation.retentionMillis >= 120000
-              )
-            )
+            if (!(
+              Number.isSafeInteger(mapping.revocation.retentionMillis) &&
+              mapping.revocation.retentionMillis >= 120000
+            ))
               return yield* invalidState();
             if (
               !(
@@ -557,15 +555,13 @@ export const makeNativeOAuthConnectedServices = Effect.fnUntraced(function* (
             token.metadata.refreshUseUntilMillis === undefined
           )
             return yield* prepareOAuthNative({ _tag: "ReauthorizationRequired" }, prepare);
-          if (
-            !(
-              Number.isSafeInteger(original.lifetimeMillis) &&
-              original.lifetimeMillis >= 1000 &&
-              original.lifetimeMillis <= 300000 &&
-              original.nextTokenVersion !== token.tokenVersion &&
-              validConnectedMetadata(token, token.metadata.obtainedAtMillis)
-            )
-          )
+          if (!(
+            Number.isSafeInteger(original.lifetimeMillis) &&
+            original.lifetimeMillis >= 1000 &&
+            original.lifetimeMillis <= 300000 &&
+            original.nextTokenVersion !== token.tokenVersion &&
+            validConnectedMetadata(token, token.metadata.obtainedAtMillis)
+          ))
             return yield* invalidState();
           const encoded = state.stored.encode(stored);
 
@@ -619,13 +615,11 @@ export const makeNativeOAuthConnectedServices = Effect.fnUntraced(function* (
             if (!(rows.length === 1)) return yield* invalidState();
             const row = grant.decode(rows[0]!, "claimed_");
 
-            if (
-              !(
-                row[g.snapshot] === encoded &&
-                row[g.refreshClaimId] === original.claimId &&
-                row[g.refreshNextTokenVersion] === original.nextTokenVersion
-              )
-            )
+            if (!(
+              row[g.snapshot] === encoded &&
+              row[g.refreshClaimId] === original.claimId &&
+              row[g.refreshNextTokenVersion] === original.nextTokenVersion
+            ))
               return yield* invalidState();
             claimedAtMillis = mapping.clock.decodeInstant(row[g.refreshClaimedAt]);
             claimExpiresAtMillis = mapping.clock.decodeInstant(row[g.refreshClaimExpiresAt]);
@@ -696,22 +690,20 @@ export const makeNativeOAuthConnectedServices = Effect.fnUntraced(function* (
           if (outcome._tag === "Refreshed") {
             const next = outcome.grant.context;
 
-            if (
-              !(
-                next.moduleId === token.moduleId &&
-                next.subjectId === token.subjectId &&
-                next.grantId === token.grantId &&
-                next.grantVersion === token.grantVersion &&
-                next.tokenVersion === claim.nextTokenVersion &&
-                sameIdentity(next.identity, token.identity) &&
-                sameConfiguration(next.configuration, token.configuration) &&
-                next.metadata.obtainedAtMillis >= claim.claimedAtMillis &&
-                validConnectedMetadata(next, next.metadata.obtainedAtMillis) &&
-                (next.metadata.refreshUseUntilMillis === undefined ||
-                  (token.metadata.refreshUseUntilMillis !== undefined &&
-                    next.metadata.refreshUseUntilMillis <= token.metadata.refreshUseUntilMillis))
-              )
-            )
+            if (!(
+              next.moduleId === token.moduleId &&
+              next.subjectId === token.subjectId &&
+              next.grantId === token.grantId &&
+              next.grantVersion === token.grantVersion &&
+              next.tokenVersion === claim.nextTokenVersion &&
+              sameIdentity(next.identity, token.identity) &&
+              sameConfiguration(next.configuration, token.configuration) &&
+              next.metadata.obtainedAtMillis >= claim.claimedAtMillis &&
+              validConnectedMetadata(next, next.metadata.obtainedAtMillis) &&
+              (next.metadata.refreshUseUntilMillis === undefined ||
+                (token.metadata.refreshUseUntilMillis !== undefined &&
+                  next.metadata.refreshUseUntilMillis <= token.metadata.refreshUseUntilMillis))
+            ))
               return yield* invalidState();
             deadline = Math.min(deadline, next.metadata.useUntilMillis);
             lower = next.metadata.obtainedAtMillis;

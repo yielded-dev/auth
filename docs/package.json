@@ -11,7 +11,7 @@
     "@astrojs/starlight": "catalog:",
     "@yielded/starlight-theme": "catalog:",
     "astro": "catalog:",
-    "satteri": "0.11.7",
+    "satteri": "0.12.0",
     "starlight-links-validator": "catalog:"
   }
 }

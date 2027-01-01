@@ -81,13 +81,11 @@ export const makeNativeSessionPending = Effect.fnUntraced(function* (
     kind: PendingAuthenticationKind,
     row: Record<string, unknown>,
   ) {
-    if (
-      !(
-        row[p.moduleId] === mapping.moduleId &&
-        row[p.kind] === kind &&
-        (row[p.consumed] === false || row[p.consumed] === 0)
-      )
-    )
+    if (!(
+      row[p.moduleId] === mapping.moduleId &&
+      row[p.kind] === kind &&
+      (row[p.consumed] === false || row[p.consumed] === 0)
+    ))
       return yield* invalidSessionState();
 
     return yield* Schema.decodeUnknownEffect(StoredSessionPending)({

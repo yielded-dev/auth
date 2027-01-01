@@ -98,13 +98,11 @@ export const makeNativeOAuthRevocationServices = Effect.fnUntraced(function* (
           const moduleId = M.snapshotOAuthSync(M.OAuthModuleId, input.moduleId);
           const claimId = M.snapshotOAuthSync(M.OAuthClaimId, input.claimId);
 
-          if (
-            !(
-              Number.isSafeInteger(input.lifetimeMillis) &&
-              input.lifetimeMillis >= 1000 &&
-              input.lifetimeMillis <= 300000
-            )
-          )
+          if (!(
+            Number.isSafeInteger(input.lifetimeMillis) &&
+            input.lifetimeMillis >= 1000 &&
+            input.lifetimeMillis <= 300000
+          ))
             return yield* invalidState();
 
           const pending = sql.and([
@@ -123,16 +121,14 @@ export const makeNativeOAuthRevocationServices = Effect.fnUntraced(function* (
           if (!(typeof encoded === "string")) return yield* invalidState();
           const value = stored.decode(encoded);
 
-          if (
-            !(
-              row[j.jobId] === value.jobId &&
-              value.grant.context.moduleId === moduleId &&
-              mapping.subjectId.equals(
-                row[j.subjectId],
-                yield* mapping.subjectId.toNative(value.grant.context.subjectId),
-              )
+          if (!(
+            row[j.jobId] === value.jobId &&
+            value.grant.context.moduleId === moduleId &&
+            mapping.subjectId.equals(
+              row[j.subjectId],
+              yield* mapping.subjectId.toNative(value.grant.context.subjectId),
             )
-          )
+          ))
             return yield* invalidState();
           const engineNow = yield* Schema.decodeEffect(Schema.Int)(Number(rows[0].engine_now));
 
